@@ -10,7 +10,11 @@ settles every market. Play money has no cash value.
 - Answers to spec gaps and later decisions: docs/SPEC_DECISIONS.md
 - Money and fairness rules as tests: docs/INVARIANTS.md
 - How the code fits together: docs/ARCHITECTURE.md, docs/RUNNER_PROTOCOL.md
-- UI work: docs/DESIGN_SYSTEM.md and the images in docs/design/
+- UI work: docs/DESIGN_SYSTEM.md and the images in docs/design/; the
+  ui-ux-pro-max skill (.claude/skills/ui-ux-pro-max, with its ui-styling,
+  design, design-system, brand, banner-design and slides companions) for
+  style, palette, typography, UX-guideline and stack lookups. Our tokens and
+  the "Never" list in DESIGN_SYSTEM.md still win over anything it suggests.
 - Current phase and gates: docs/ROADMAP.md; plans in progress: docs/plans/
 - Build progress and anything skipped: docs/BUILD_LOG.md
 
