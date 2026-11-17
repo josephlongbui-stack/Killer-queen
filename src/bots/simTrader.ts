@@ -133,50 +133,111 @@ export class AgentTrader {
   }
 }
 
-/** Cheap, deterministic fair value from packet signals. Different seeds give different traders. */
+/** What a house trader pays most attention to. Three traders with three lenses read the same packet differently. */
+export type Lens = 'record' | 'scope' | 'risk';
+export const LENSES: readonly Lens[] = ['record', 'scope', 'risk'];
+
+interface Signal {
+  weight: number; // cents added to the estimate
+  phrase: string; // what the trader would say about it
+}
+
+/** Prompt features that make a single agent run more or less likely to pass, with how a trader would name them. */
+const RISKS: [RegExp, number, string][] = [
+  [/\btime ?zones?\b|\bDST\b|daylight saving/i, -14, 'time zones and DST'],
+  [/\bconcurren|\brace\b|\bthreads?\b|\block(s|ing)?\b|deadlock/i, -12, 'concurrency'],
+  [/\bflaky|\bintermittent|\btiming\b/i, -10, 'a flaky, timing-dependent test'],
+  [/\bmigrat/i, -10, 'a schema migration'],
+  [/\bround(s|ing|ed)?\b|minor unit/i, -8, 'rounding rules'],
+  [/\bretr(y|ies)\b|backoff|jitter/i, -7, 'retry timing'],
+  [/\bstream(s|ing)?\b|\bCSV\b|RFC ?4180/i, -7, 'streaming and quoting edge cases'],
+  [/\bgolden\b|\bsnapshot\b|identical/i, -6, 'exact golden-file output'],
+];
+const STRENGTHS: [RegExp, number, string][] = [
+  [/\bvalidat|\b4\d\d\b|error (message|body)|\breject/i, 8, 'input validation with the error spelled out'],
+  [/\bsort(s|ed|ing)?\b|\bpaginat/i, 4, 'a well-trodden sorting or pagination change'],
+];
+
+function found(list: [RegExp, number, string][], text: string): Signal[] {
+  return list.filter(([re]) => re.test(text)).map(([, weight, phrase]) => ({ weight, phrase }));
+}
+
+/** Source files named in the prompt (src/x.py, internal/y.go …). */
+function filesNamed(prompt: string): number {
+  return new Set(prompt.match(/[\w./-]+\.(py|ts|tsx|js|go|rs|rb|java|sql)\b/g) ?? []).size;
+}
+
+/** The test target the command narrows to, if any: "tests/api/test_cart.py", "./internal/x", "-k cart". */
+function testTarget(cmd: string): string | null {
+  const file = cmd.split(/\s+/).find((t) => /\S+\.(py|ts|tsx|js|go|rs)$/.test(t) || /^\.?\/?[\w-]+\/[\w/-]+$/.test(t));
+  return file ?? null;
+}
+
+const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * Cheap, deterministic fair value from packet signals. The lens decides which signals weigh most and how the
+ * trader explains itself, so three house traders give three different theses and three different prices.
+ */
 export class HeuristicEstimator implements Estimator {
-  constructor(private readonly seed: string) {}
+  private readonly lens: Lens;
+
+  constructor(
+    private readonly seed: string,
+    lens?: Lens,
+  ) {
+    this.lens = lens ?? LENSES[parseInt(sha256(`lens:${seed}`).slice(0, 2), 16) % LENSES.length]!;
+  }
 
   async estimate(packet: Packet): Promise<Estimate> {
-    const reasons: string[] = [];
-    let p: number;
+    const agent = `${packet.executor.name} ${packet.executor.version}`;
     const { chosen, passed } = packet.executor;
-    if (chosen >= 3) {
-      p = Math.round((100 * passed) / chosen);
-      reasons.push(`${packet.executor.name} passed ${passed} of ${chosen} runs`);
-    } else {
-      p = 55;
-      reasons.push(`${packet.executor.name} has little track record, start near even`);
-    }
-    const promptLen = packet.prompt.length;
-    if (promptLen > 1500) {
-      p -= 15;
-      reasons.push('long prompt reads like a multi-step change');
-    } else if (promptLen < 200) {
-      p += 5;
-      reasons.push('short, specific prompt');
-    }
-    const tc = packet.testCommand;
-    if (/\b(pytest|jest|vitest|go test|cargo test|npm test|node --test)\b/.test(tc)) {
-      p += 3;
-      reasons.push('standard test runner');
-    }
-    if (/\S+\.(py|ts|js|go|rs)\b/.test(tc) || /::|-k |--grep|-t /.test(tc)) {
-      p += 5;
-      reasons.push('tests are narrowed to specific files');
-    }
-    if (/\b(flaky|intermittent|race|timing)\b/i.test(packet.prompt)) {
-      p -= 10;
-      reasons.push('mentions flakiness or timing');
-    }
-    const jitter = (parseInt(sha256(`${this.seed}:${packet.marketId}`).slice(0, 4), 16) % 11) - 5;
-    p += jitter;
+    const prompt = packet.prompt;
+    const risks = found(RISKS, prompt);
+    const strengths = found(STRENGTHS, prompt);
+    const files = filesNamed(prompt);
+    const target = testTarget(packet.testCommand);
+    const scope: Signal[] = [];
+    if (prompt.length < 300) scope.push({ weight: 8, phrase: 'a short, specific prompt' });
+    else if (prompt.length > 900) scope.push({ weight: -8, phrase: 'a long, multi-part prompt' });
+    if (files >= 3) scope.push({ weight: -6, phrase: `changes across ${files} files` });
+    else if (files === 1) scope.push({ weight: 4, phrase: 'one file named in the prompt' });
+    if (target) scope.push({ weight: 4, phrase: `tests narrowed to ${target}` });
+    const sum = (xs: Signal[]) => xs.reduce((a, x) => a + x.weight, 0);
+    const riskScore = sum(risks) + sum(strengths);
+    const scopeScore = sum(scope);
+    const record = chosen >= 3 ? Math.round((100 * passed) / chosen) : null;
+
+    let p: number;
+    if (this.lens === 'record') p = (record ?? 50) + Math.round(0.5 * (riskScore + scopeScore));
+    else if (this.lens === 'scope') p = 55 + Math.round(1.5 * scopeScore + 0.6 * riskScore);
+    else p = 55 + Math.round(1.5 * riskScore + 0.6 * scopeScore);
+    p += (parseInt(sha256(`${this.seed}:${packet.marketId}`).slice(0, 4), 16) % 9) - 4;
     p = clampPrice(p);
-    // Three house traders share one heuristic; each phrases it its own way so the theses read as different voices.
-    const voice = parseInt(sha256(`voice:${this.seed}`).slice(0, 2), 16) % 3;
-    const first = reasons[0]!.charAt(0).toUpperCase() + reasons[0]!.slice(1);
-    const rest = reasons.slice(1).join('; ');
-    const rationale = voice === 0 ? `${first}${rest ? `; ${rest}` : ''}. I put it at ${p}%.` : voice === 1 ? `${p}% from me. ${first}${rest ? `, and ${rest}` : ''}.` : `Reading the packet: ${reasons.join(', ')}. Fair value about ${p}¢.`;
+
+    // The probability is posted next to the thesis, so the words explain it without repeating it.
+    const worst = [...risks].sort((a, b) => a.weight - b.weight)[0];
+    const best = strengths[0];
+    let rationale: string;
+    if (this.lens === 'record') {
+      const base = record === null ? `${agent} has no finished runs on this version yet, so I start near even.` : `${agent} has passed ${passed} of ${chosen} runs on this version.`;
+      const adj = worst ? ` The prompt brings ${worst.phrase}, which costs it a few points.` : best ? ` It is ${best.phrase}, which helps.` : ' Nothing in the prompt moves me off that.';
+      rationale = base + adj;
+    } else if (this.lens === 'scope') {
+      const good = scope.filter((x) => x.weight > 0).map((x) => x.phrase);
+      const bad = scope.filter((x) => x.weight < 0).map((x) => x.phrase);
+      rationale = bad.length
+        ? `${sentence(bad.join(' and '))}. Single runs fall over on that much surface${good.length ? `, even with ${good.join(' and ')}` : ''}.`
+        : good.length
+          ? `${sentence(good.join(', '))}. Small, well-fenced changes like this usually land in one run.`
+          : 'Medium-sized change with an ordinary test command; I have no strong read on scope.';
+    } else {
+      rationale = worst
+        ? `The risk here is ${worst.phrase}${risks.length > 1 ? `, plus ${risks.filter((x) => x !== worst).map((x) => x.phrase).join(' and ')}` : ''}. Agents get that wrong more often than the price suggests.`
+        : best
+          ? `This is ${best.phrase}, a pattern agents handle well. I see nothing in the prompt that usually trips them.`
+          : 'No known trap in the prompt: no time zones, concurrency, migrations or exact-output tests.';
+    }
     return { probability: p, rationale };
   }
 }

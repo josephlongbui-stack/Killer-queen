@@ -71,7 +71,7 @@ export function AgentRow({ m, lead, trail, columns, group, chosen, onQuick, chan
                 <span class="agent-ver">{m.executor.version}</span>
                 {(chosen || settled || m.status === 'running' || m.status === 'pending' || m.status === 'cancelled') && (
                   <span class="agent-pill">
-                    <StatusPill status={m.status === 'running' ? 'running' : settled ? st : chosen ? 'running' : st}>{settled && st === 'settled' ? `Settled at ${m.closingPrice}¢` : undefined}</StatusPill>
+                    <StatusPill status={m.status === 'running' ? 'running' : settled ? st : chosen ? 'running' : st}/>
                   </span>
                 )}
                 {detail && <span class="agent-detail show-sm t-caption ink-3">{detail}</span>}

@@ -147,7 +147,9 @@ describe('runner protocol', () => {
         const t = await s.api('GET', `/api/tasks/${taskId}`);
         assert.equal(t.body.task.status, 'resolved');
         assert.equal(t.body.task.passed, force === 'pass');
-        assert.match(t.body.task.runLog, /simulated runner/);
+        assert.match(t.body.task.runLog, /Simulated run in sandbox mode/);
+        // The log is shown to traders: no internal task id or doc reference leaks into it.
+        assert.doesNotMatch(t.body.task.runLog, /tsk_|\(D\d+\)/);
         assert.equal(t.body.markets[0].settlementPrice, force === 'pass' ? 100 : 0);
       }
       assertInvariants(s.booted.venue.engine, 'after simulated runs');

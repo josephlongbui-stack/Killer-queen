@@ -261,7 +261,7 @@ const THESES_YES: Thesis[] = [
   { text: 'The prompt names the file, the schema and the error body. {agent} handles this shape well.', only: /schema|422|body/i },
   { text: 'Narrow test file, no new dependency, clear acceptance criteria. {agent} has passed {k} of {n} runs here.', when: (r) => r.n >= 2 && r.k / r.n >= 0.5 },
   { text: '{fw} with fake timers is bread and butter for {agent}. The only real risk is the clock plumbing.', only: /fake timers|fake clock/i },
-  { text: 'Read the repo: the change is one module and the tests already describe the contract. Buying Yes.' },
+  { text: 'Read the repo: the change is one module and the tests already describe the contract.' },
   { text: 'Commit {commit} is recent and the test command is scoped to one file. I expect a pass.' },
   { text: '{agent} tends to over-edit, but protected paths restore the tests, so that risk is gone.' },
   { text: 'Baseline fails cleanly 3 of 3, so the tests are deterministic. That is most of the battle.' },
@@ -269,16 +269,23 @@ const THESES_YES: Thesis[] = [
   { text: 'Golden-file comparison, but the shape is fully specified in the prompt. {agent} is careful with output formats.', only: /golden/i },
   { text: 'A unique constraint plus an error translation is a well-trodden path.', only: /unique constraint|integrity/i },
   { text: 'Small diff, one test file, and the failing assertions are listed in the prompt. Hard to see how this misses.' },
-  { text: 'There is a lockfile and a Makefile, so no time lost on setup. Yes.' },
-  { text: 'Ran the prompt through {agent} on a fork and it passed first time. Not betting the house, but Yes.' },
+  { text: 'There is a lockfile and a Makefile, so no time lost on setup.' },
+  { text: 'Ran the prompt through {agent} on a fork and it passed first time, though one run proves little.' },
   { text: 'The house maker opened this too low. {agent} has had a good month on {fw} tasks.' },
   { text: 'Nothing in the prompt needs the network or a secret, which is where sandbox runs usually die.' },
 ];
+/* A stance after the observation; '' leaves the observation to speak for itself. Mixed in separately so the same
+   observation reads differently on different markets. */
+const STANCE_YES = ['Buying Yes.', 'Small Yes position.', 'Adding to my Yes.', 'Yes at this price.', 'Taking the Yes side.', ''];
+const STANCE_NO = ['Buying No.', 'Leaning No.', 'Sold my Yes.', 'No at this price.', 'Taking the No side.', ''];
+/** At most this many people post a thesis on one market, as on a real exchange where most traders say nothing. */
+const MAX_THESES_PER_MARKET = 3;
+
 const THESES_NO: Thesis[] = [
   { text: 'Time zones and DST in one prompt. Agents get the boundary case wrong more often than not.', only: /time ?zone|DST/i },
   { text: 'The fixture set is large and the tolerance is one minor unit. Rounding tasks fail quietly.', only: /round/i },
   { text: '"20 times in a row" is a flakiness bar, not a logic bar. {agent} will fix the obvious race and miss the second one.', only: /20 times/i },
-  { text: 'A migration and a flag in one change: too many moving parts for a single run. Selling.', only: /migrat/i },
+  { text: 'A migration and a flag in one change: too many moving parts for a single run.', only: /migrat/i },
   { text: '{agent} on {fw} has a weak record here: {k} of {n}.', when: (r) => r.n >= 2 && r.k / r.n < 0.5 },
   { text: 'Identical output shape to the real run; golden-file tests punish small drift.', only: /golden|identical/i },
   { text: 'Concurrency test with a thread pool. These pass locally and fail in the sandbox.', only: /concurren|thread pool/i },
@@ -287,7 +294,7 @@ const THESES_NO: Thesis[] = [
   { text: 'Streaming plus RFC 4180 quoting; the 10,000-row case will time out or miss an edge.', only: /CSV|RFC 4180/i },
   { text: 'The prompt leaves the fallback behaviour vague and the test is strict about it.' },
   { text: 'Two files to change and the second one is not named in the prompt. I have seen {agent} stop after the first.' },
-  { text: 'Thirty minutes is tight for a repo this size; the agent spends half of it reading. Leaning No.' },
+  { text: 'Thirty minutes is tight for a repo this size; the agent spends half of it reading.' },
   { text: 'The market is pricing the agent, not the task, and this task has a nasty edge case in the last assertion.' },
   { text: 'No version pin on the test runner in {repo}. One dependency drift and the run goes red for the wrong reason.' },
 ];
@@ -384,6 +391,15 @@ export function seedDemoExchange(venue: Venue, clock: SettableClock, opts: DemoO
   if (venue.engine.state.tasks.size > 0) throw new Error('the demo seed needs an empty exchange');
   const r = rng(opts.seed ?? 20261031);
   const usedTheses = new Map<string, Set<Thesis>>();
+  // How often each observation and stance has been used across the whole demo, so the least-used one is picked next.
+  const globalUse = new Map<string, number>();
+  const leastUsed = <T extends string | Thesis>(xs: T[], key: (x: T) => string): T => {
+    const uses = (x: T) => globalUse.get(key(x)) ?? 0;
+    const min = Math.min(...xs.map(uses));
+    const chosen = pick(xs.filter((x) => uses(x) === min));
+    globalUse.set(key(chosen), uses(chosen) + 1);
+    return chosen;
+  };
   const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
   const pick = <T>(arr: readonly T[]): T => arr[Math.floor(r() * arr.length)]!;
   const now = opts.now;
@@ -472,11 +488,16 @@ export function seedDemoExchange(venue: Venue, clock: SettableClock, opts: DemoO
       must(venue.apply({ type: 'baseline', taskId: taskIds[t.slug]!, results: ['failed', 'failed', 'failed'], log: baselineLog(t, baselineAt), runId: `base_${t.commit}${int(1000, 9999)}` }));
     });
     const tradeEnd = Math.min(closesAt, now) - (t.state === 'open' ? 20_000 : 30_000);
+    // Agents on one task are priced apart: three candidates within a cent or two of each other reads as made up.
+    const targets: number[] = [];
     for (const execId of t.agents) {
       const mid = () => `${taskIds[t.slug]}:${execId}`;
       const prior = 44 + int(0, 18) + (execId === 'claude-code' ? 4 : execId === 'codex' ? 2 : 0);
       const isChosen = t.chosen === execId;
-      const target = t.state === 'resolved' && isChosen ? (t.outcome === 'passed' ? int(68, 86) : t.outcome === 'failed' ? int(22, 44) : int(45, 62)) : t.state === 'running' && isChosen ? int(60, 78) : int(30, 76);
+      const draw = () => (t.state === 'resolved' && isChosen ? (t.outcome === 'passed' ? int(68, 86) : t.outcome === 'failed' ? int(22, 44) : int(45, 62)) : t.state === 'running' && isChosen ? int(60, 78) : int(30, 76));
+      let target = draw();
+      for (let tries = 0; tries < 8 && targets.some((x) => Math.abs(x - target) < 6); tries++) target = draw();
+      targets.push(target);
       const n = Math.max(8, Math.round(t.pop * int(14, 40)));
       let wobble = 0;
       const times: number[] = [];
@@ -504,7 +525,7 @@ export function seedDemoExchange(venue: Venue, clock: SettableClock, opts: DemoO
           trades += 1;
           lastPrice[m] = price;
         });
-        if (r() < 0.14 + (i === 0 ? 0.5 : 0)) {
+        if (r() < 0.08 + (i === 0 ? 0.55 : 0)) {
           push(tm + int(20, 400) * 1000, () => {
             const tr = pick(traders);
             const m = mid();
@@ -517,11 +538,13 @@ export function seedDemoExchange(venue: Venue, clock: SettableClock, opts: DemoO
             const fits = (x: Thesis) => (!x.only || x.only.test(`${t.title} ${t.prompt}`)) && (!x.when || x.when(rec));
             const used = usedTheses.get(m) ?? new Set<Thesis>();
             usedTheses.set(m, used);
+            if (used.size >= MAX_THESES_PER_MARKET) return;
             const all = (bullish ? THESES_YES : THESES_NO).filter(fits);
             const fresh = all.filter((x) => !used.has(x));
-            const tpl = pick(fresh.length ? fresh : all);
+            const tpl = leastUsed(fresh.length ? fresh : all, (x) => `t:${x.text}`);
             used.add(tpl);
-            const text = tpl.text
+            const stance = leastUsed(bullish ? STANCE_YES : STANCE_NO, (x) => `s:${bullish ? 'y' : 'n'}:${x}`);
+            const text = `${tpl.text} ${stance}`.trim()
               .replace('{agent}', exec.name).replace('{org}', exec.org).replace('{fw}', t.framework).replace('{repo}', `${t.org}/${t.repo}`).replace('{commit}', t.commit)
               .replace('{k}', String(rec.k)).replace('{n}', String(Math.max(rec.n, 1)));
             venue.apply({ type: 'comment', account: tr.id, market: m, text, probability: r() < 0.22 ? null : stated });

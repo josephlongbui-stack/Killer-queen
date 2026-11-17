@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import { useHashParam } from '../route.js';
 import type { Ctx } from '../main.js';
-import { AgentRow, Button, Countdown, EmptyState, FetchError, StaleNotice, PageHead, Panel, Skeleton, StatusPill, Table, Tabs, Td, TitleCell, chanceOf, count, taskStatus, type MarketSummary } from '../ui/index.js';
+import { AgentRow, Button, Countdown, Select, EmptyState, FetchError, StaleNotice, PageHead, Panel, Skeleton, StatusPill, Table, Tabs, Td, TitleCell, chanceOf, count, taskStatus, type MarketSummary } from '../ui/index.js';
 import { when } from '../ui/PacketView.js';
 
 type Filter = 'soon' | 'traded' | 'new' | 'progress' | 'settled';
@@ -77,6 +77,14 @@ export function Arena({ ctx }: { ctx: Ctx }) {
     progress: ['Nothing in progress', 'Tasks appear here while trading is closed and a decision or a run is pending.'],
     settled: ['Nothing has settled yet', 'Markets settle when the chosen agent finishes its run.'],
   };
+  const filterTabs: { id: Filter; label: string; count?: number }[] = [
+    { id: 'soon', label: 'Closing soon', count: open.length },
+    { id: 'traded', label: 'Most traded' },
+    { id: 'new', label: 'New' },
+    { id: 'progress', label: 'In progress', count: progress.length },
+    { id: 'settled', label: 'Settled', count: done.length },
+  ];
+  const showChange = filter !== 'progress' && filter !== 'settled';
   return (
     <>
       {intro}
@@ -85,18 +93,24 @@ export function Arena({ ctx }: { ctx: Ctx }) {
         title="Arena"
         sub="Will the agent pass the task's tests? Trade before the run."
         aside={
-          <Tabs
-            label="Filter tasks"
-            value={filter}
-            onChange={setFilter}
-            tabs={[
-              { id: 'soon', label: 'Closing soon', count: open.length },
-              { id: 'traded', label: 'Most traded' },
-              { id: 'new', label: 'New' },
-              { id: 'progress', label: 'In progress', count: progress.length },
-              { id: 'settled', label: 'Settled', count: done.length },
-            ]}
-          />
+          <>
+            {/* Five filters fit as tabs on a desk; on a phone they would wrap onto two rows, so a select takes over. */}
+            <span class="arena-filter-tabs">
+              <Tabs label="Filter tasks" value={filter} onChange={setFilter} tabs={filterTabs} />
+            </span>
+            <span class="arena-filter-select">
+              <label class="sr-only" for="arena-filter">
+                Show
+              </label>
+              <Select id="arena-filter" value={filter} onChange={(e: Event) => setFilter((e.target as HTMLSelectElement).value as Filter)} data-testid="arena-filter">
+                {filterTabs.map((t) => (
+                  <option value={t.id} key={t.id}>
+                    {t.count === undefined ? t.label : `${t.label} (${t.count})`}
+                  </option>
+                ))}
+              </Select>
+            </span>
+          </>
         }
       />
       {shown.length === 0 ? (
@@ -113,7 +127,7 @@ export function Arena({ ctx }: { ctx: Ctx }) {
               { key: 'task', label: 'Task', width: 'task' },
               { key: 'agent', label: 'Agent' },
               { key: 'chance', label: settledTab ? 'Settled at' : 'Chance', align: 'right' },
-              { key: 'change', label: 'Change', align: 'right' },
+              ...(showChange ? [{ key: 'change', label: 'Change', align: 'right' as const }] : []),
               { key: 'volume', label: 'Volume', align: 'right', hideSm: true },
               { key: 'closes', label: settledTab ? 'Result' : filter === 'progress' ? 'Status' : 'Closes', hideSm: true },
               { key: 'quick', label: '', sr: 'Trade' },
@@ -142,7 +156,7 @@ export function Arena({ ctx }: { ctx: Ctx }) {
                   m={m}
                   group={i === 0}
                   chosen={e.task.chosenAgent === m.executorId}
-                  columns={['agent', 'chance', 'change', 'volume', 'quick']}
+                  columns={filter === 'progress' || filter === 'settled' ? ['agent', 'chance', 'volume', 'quick'] : ['agent', 'chance', 'change', 'volume', 'quick']}
                   detail={`${count(m.quote.volume)} traded`}
                   lead={
                     i === 0 ? (

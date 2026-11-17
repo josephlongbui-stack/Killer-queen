@@ -285,7 +285,7 @@ export function KitchenSink({ ctx }: { ctx: Ctx }) {
       <div class="sink-grid">
         <Panel>
           <PanelBody>
-            <ThesisList canPost onPost={async () => toast('Thesis posted')} theses={[{ id: 'c1', account: 'tr-1', accountName: 'Elin Johansson', probability: 70, at: NOW - 7_200_000, text: 'Narrow test file, no new dependency, clear acceptance criteria. Claude Code has passed 3 of 6 runs here.' }, { id: 'c2', account: 'bot-1', accountName: 'Kestrel Model', accountKind: 'agent', probability: 62, at: NOW - 9_000_000, text: 'Baseline fails cleanly 3 of 3, which means the tests are deterministic. That is most of the battle.' }, { id: 'c3', account: 'tr-2', accountName: 'Priya Raman', probability: null, at: NOW - 12_000_000, text: 'Half-day closures stored as a time range are where this goes wrong. I am a seller above 60.' }]} />
+            <ThesisList canPost onPost={async () => toast('Thesis posted')} theses={[{ id: 'c1', account: 'tr-1', accountName: 'Elin Johansson', probability: 70, at: NOW - 7_200_000, text: 'Narrow test file, no new dependency, clear acceptance criteria. Claude Code has passed 3 of 6 runs here.' }, { id: 'c2', account: 'bot-1', accountName: 'Kestrel Model', accountKind: 'agent', probability: 62, at: NOW - 9_000_000, text: 'The failing test only checks the response shape: one schema change and a 422. Buying Yes.' }, { id: 'c3', account: 'tr-2', accountName: 'Priya Raman', probability: null, at: NOW - 12_000_000, text: 'Half-day closures stored as a time range are where this goes wrong. I am a seller above 60.' }]} />
           </PanelBody>
         </Panel>
         <Panel>

@@ -103,7 +103,33 @@ describe('house agent traders', () => {
     assert.deepEqual(a, b);
     assert.ok(a.probability >= 1 && a.probability <= 99);
     assert.ok(c.probability >= 1 && c.probability <= 99);
-    assert.match(a.rationale, /I put it at \d+%/);
+    // The probability is posted next to the thesis, so the words never repeat it.
+    assert.ok(a.rationale.length > 20);
+    assert.doesNotMatch(a.rationale, /\d+\s*%|\d+¢/);
     assert.equal(quote(f.venue.engine, f.markets[1]!).chance, 50);
+  });
+
+  it('the three house lenses read different signals, so their theses and fair values differ', async () => {
+    const f = seedExchange();
+    const p = packet(f.venue.engine, f.markets[1]!);
+    const lenses = ['record', 'scope', 'risk'] as const;
+    const out = await Promise.all(lenses.map((l) => new HeuristicEstimator(`sim-${l}`, l).estimate(p)));
+    assert.equal(new Set(out.map((e) => e.rationale)).size, 3, 'three different rationales');
+    for (const e of out) assert.ok(e.probability >= 1 && e.probability <= 99);
+  });
+
+  it('risk signals in the prompt lower the estimate; a narrow validation task raises it', async () => {
+    const f = seedExchange();
+    const base = packet(f.venue.engine, f.markets[1]!);
+    const risky = { ...base, prompt: 'Store reminder times in the user time zone, handle DST changes, and fix the race between the two worker threads in the scheduler and the migration of the old column.' };
+    const easy = { ...base, prompt: 'POST /cart/items accepts quantity -3. Reject quantities below 1 with a 422 and the error message in the body.' };
+    for (const lens of ['scope', 'risk'] as const) {
+      const est = new HeuristicEstimator(`sim-${lens}`, lens);
+      const r = await est.estimate(risky);
+      const e = await est.estimate(easy);
+      assert.ok(e.probability - r.probability >= 15, `${lens}: easy ${e.probability} vs risky ${r.probability}`);
+    }
+    const why = await new HeuristicEstimator('sim-risk', 'risk').estimate(risky);
+    assert.match(why.rationale, /time zone|DST|race|migration/i);
   });
 });

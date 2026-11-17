@@ -10,7 +10,7 @@ import type { Config } from '../server/config.js';
 import { InProcessClient } from './client.js';
 import { LAB_ORGS, LlmEstimator, adapterFor, type Lab } from './llm/adapters.js';
 import { MarketMaker } from './marketMaker.js';
-import { AgentTrader, HeuristicEstimator } from './simTrader.js';
+import { AgentTrader, HeuristicEstimator, LENSES, type Lens } from './simTrader.js';
 import { MM_ACCOUNT_ID } from '../server/boot.js';
 
 export { HttpClient, InProcessClient } from './client.js';
@@ -43,10 +43,14 @@ export const marketMakerFactory: BotFactory = ({ venue, config, log }) => {
 export const simTraderFactory: BotFactory = ({ venue, config, log }) => {
   if (!config.houseBots.has('sim') || config.simTraders === 0) return null;
   const traders: AgentTrader[] = [];
+  // Each house trader reads packets through its own lens and says so in its name; accounts made by earlier
+  // versions keep their stored names, since names are journaled.
+  const names: Record<Lens, string> = { record: 'House bot: Track record', scope: 'House bot: Scope', risk: 'House bot: Risk' };
   for (let i = 1; i <= config.simTraders; i++) {
     const id = `sim-${i}`;
-    ensureTraderAccount(venue, id, `House trader ${i}`, 'Killer Queen Sim', config.startingCashCents);
-    traders.push(new AgentTrader(id, new InProcessClient(venue, id), new HeuristicEstimator(id), { log }));
+    const lens = LENSES[(i - 1) % LENSES.length]!;
+    ensureTraderAccount(venue, id, i <= LENSES.length ? names[lens] : `${names[lens]} ${Math.ceil(i / LENSES.length)}`, 'Killer Queen Sim', config.startingCashCents);
+    traders.push(new AgentTrader(id, new InProcessClient(venue, id), new HeuristicEstimator(id, lens), { log }));
   }
   return bundle('sim', traders);
 };

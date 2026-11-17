@@ -271,10 +271,8 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
       <p class="crumb t-dense ink-2">
         <a href={`#/task/${encodeURIComponent(m.taskId)}`}>{p.title}</a>
       </p>
+      {/* Markup order is the keyboard order: chance and chart, the ticket, your position, the packet, then the book and theses. Grid areas place them. */}
       <div class="market" data-testid="market-status" data-status={m.status}>
-        <aside class="col-packet" aria-label="Packet">
-          <PacketView packet={p} status={st} closedLabel={m.status === 'open' || m.status === 'pending' ? 'Trading closes' : 'Trading closed'} />
-        </aside>
         <div class="col-centre">
           <div class="chance-hero">
             <PriceCell cents={m.status === 'pending' || m.status === 'cancelled' ? null : chance} size="xl" side={heroTone} label="chance" class="chance" />
@@ -299,7 +297,56 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
           {onTests && task && task.task.chosenAgent === m.executorId && (
             <SettlementPanel outcome={m.outcome} agentName={name} log={task.task.runLog} settledAt={task.task.resolvedAt} closingPrice={m.closingPrice} animate={animateSettle} onDone={() => void ctx.refreshMe()} position={closed && (closed.closed.yes > 0 || closed.closed.no > 0) ? { side: closed.closed.yes > 0 ? 'yes' : 'no', quantity: closed.closed.yes > 0 ? closed.closed.yes : closed.closed.no, payout: closed.payout } : null} />
           )}
-          <Panel>
+        </div>
+        <div class="col-side">
+          {open || m.status === 'pending' || m.status === 'cancelled' ? (
+            <aside class="col-ticket" aria-label="Trade">
+              <OrderTicket executorName={name} status={m.status} quote={ticketQuote} signedIn={!!me} cash={me?.cash} blockedReason={blocked ?? (error ? 'Trading is paused here until the exchange answers again, so you never order on prices that are out of date.' : null)} initialSide={side} onSubmit={place} />
+            </aside>
+          ) : (
+            !(pos || closed || myOrders.length > 0) && (
+              <aside class="col-ticket summary-col" aria-label="Market summary">
+                <Panel testId="market-summary">
+                  <PanelHead title={m.status === 'settled' ? 'Settled' : 'Trading closed'} aside={<StatusPill status={st} />} />
+                  <PanelBody>
+                    <dl class="kv">
+                      <dt>Closing price</dt>
+                      <dd>{m.closingPrice === null ? '—' : `${m.closingPrice}¢`}</dd>
+                      {m.status === 'settled' && (
+                        <>
+                          <dt>Settled at</dt>
+                          <dd class={m.outcome === 'passed' ? 'yes' : m.outcome === 'failed' ? 'no' : ''}>{m.settlementPrice === null ? '—' : `${m.settlementPrice}¢`}</dd>
+                        </>
+                      )}
+                      <dt>Contracts traded</dt>
+                      <dd>{count(v.quote.volume)}</dd>
+                      <dt>Traders</dt>
+                      <dd>{count(v.traders)}</dd>
+                      <dt>Trading closed</dt>
+                      <dd>{when(p.closesAt)}</dd>
+                      {task?.task.resolvedAt && (
+                        <>
+                          <dt>Settled</dt>
+                          <dd>{when(task.task.resolvedAt)}</dd>
+                        </>
+                      )}
+                    </dl>
+                    {me && me.role === 'trader' && <p class="t-dense ink-2 summary-you">You held nothing in this market.</p>}
+                    <Button href={`#/task/${encodeURIComponent(m.taskId)}`} block>
+                      See the task
+                    </Button>
+                  </PanelBody>
+                </Panel>
+              </aside>
+            )
+          )}
+          {(pos || closed || myOrders.length > 0) && <div class={`col-yours ${open ? '' : 'in-ticket-col'}`}>{yourSide}</div>}
+        </div>
+        <aside class="col-packet" aria-label="Packet">
+          <PacketView packet={p} status={st} closedLabel={m.status === 'open' || m.status === 'pending' ? 'Trading closes' : 'Trading closed'} />
+        </aside>
+        <div class="col-lower">
+          <Panel class="book-panel">
             <BookLadder book={v.book} status={m.status} />
           </Panel>
           <div class="market-tabs">
@@ -307,48 +354,6 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
             {tab === 'theses' ? <ThesisList theses={v.theses} canPost={!!me && open && !blocked} onPost={post} onReport={me ? report : undefined} /> : <TradeList fills={v.trades} />}
           </div>
         </div>
-        {open || m.status === 'pending' || m.status === 'cancelled' ? (
-          <aside class="col-ticket" aria-label="Trade">
-            <OrderTicket executorName={name} status={m.status} quote={ticketQuote} signedIn={!!me} cash={me?.cash} blockedReason={blocked} initialSide={side} onSubmit={place} />
-          </aside>
-        ) : (
-          !(pos || closed || myOrders.length > 0) && (
-            <aside class="col-ticket summary-col" aria-label="Market summary">
-              <Panel testId="market-summary">
-                <PanelHead title={m.status === 'settled' ? 'Settled' : 'Trading closed'} aside={<StatusPill status={st} />} />
-                <PanelBody>
-                  <dl class="kv">
-                    <dt>Closing price</dt>
-                    <dd>{m.closingPrice === null ? '—' : `${m.closingPrice}¢`}</dd>
-                    {m.status === 'settled' && (
-                      <>
-                        <dt>Settled at</dt>
-                        <dd class={m.outcome === 'passed' ? 'yes' : m.outcome === 'failed' ? 'no' : ''}>{m.settlementPrice === null ? '—' : `${m.settlementPrice}¢`}</dd>
-                      </>
-                    )}
-                    <dt>Contracts traded</dt>
-                    <dd>{count(v.quote.volume)}</dd>
-                    <dt>Traders</dt>
-                    <dd>{count(v.traders)}</dd>
-                    <dt>Trading closed</dt>
-                    <dd>{when(p.closesAt)}</dd>
-                    {task?.task.resolvedAt && (
-                      <>
-                        <dt>Settled</dt>
-                        <dd>{when(task.task.resolvedAt)}</dd>
-                      </>
-                    )}
-                  </dl>
-                  {me && me.role === 'trader' && <p class="t-dense ink-2 summary-you">You held nothing in this market.</p>}
-                  <Button href={`#/task/${encodeURIComponent(m.taskId)}`} block>
-                    See the task
-                  </Button>
-                </PanelBody>
-              </Panel>
-            </aside>
-          )
-        )}
-        {(pos || closed || myOrders.length > 0) && <div class={`col-yours ${open ? '' : 'in-ticket-col'}`}>{yourSide}</div>}
       </div>
       {open && !me && (
         <div class="sticky-bar one">
@@ -380,7 +385,7 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
           </div>
         </div>
       )}
-      <p class="sr-only">Last price {m.lastPrice ?? 'none'}; {dollars(0)} fee shown in the ticket.</p>
+      <p class="sr-only">{m.lastPrice === null ? 'No trades yet.' : `Last trade ${m.lastPrice} cents.`} Traders pay a fee of 1 cent a contract, shown in the ticket.</p>
     </>
   );
 }

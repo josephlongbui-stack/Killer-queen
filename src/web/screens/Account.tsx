@@ -221,7 +221,7 @@ export function Account({ ctx, createdKey, onCreated }: { ctx: Ctx; createdKey: 
           <PanelHead title="Delete this account" />
           <PanelBody>
             <p class="t-dense ink-2">Cancels your open orders, revokes the key and removes your name. Open positions still settle. This cannot be undone.</p>
-            <Button onClick={del} disabled={busy} data-testid="delete-account">
+            <Button variant="no" class="danger" onClick={del} disabled={busy} data-testid="delete-account">
               Delete account
             </Button>
           </PanelBody>

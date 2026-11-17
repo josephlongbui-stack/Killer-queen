@@ -94,11 +94,11 @@ export class SimulatedRunner {
     if (!task || task.status !== 'pending') return;
     const results = simulatedBaseline(task.forceBaseline);
     this.runs += 1;
+    // Written for traders, like a real runner log: no internal ids or doc references, and it says it is a simulation.
     const log = [
-      `[simulated runner] baseline ${new Date(this.clock.now()).toISOString()}`,
-      `repo ${task.repo} @ ${task.commit}`,
-      ...results.map((r, i) => `run ${i + 1}: $ ${task.testCommand} → ${r === 'failed' ? 'exit 1' : 'exit 0'}`),
-      'note: no code was run; this is the sandbox simulation (D20)',
+      '[runner] Simulated baseline check in sandbox mode: no code is run',
+      `[runner] clone ${task.repo} @ ${task.commit}`,
+      ...results.map((r, i) => `[runner] run ${i + 1} of ${results.length}: $ ${task.testCommand}, ${r === 'failed' ? 'tests failed (exit 1)' : 'tests passed (exit 0)'}`),
     ].join('\n');
     const r = this.venue.apply({ type: 'baseline', taskId: task.id, results, log, runId: `sim-base-${task.id}-${this.runs}` });
     if (!r.ok) this.opts.log?.(`simulated runner: baseline ${task.id} rejected: ${r.code} ${r.error}`);
@@ -111,14 +111,14 @@ export class SimulatedRunner {
     const outcome = simulatedOutcome(task.id, task.chosenAgent, task.forceOutcome);
     this.runs += 1;
     const runId = `sim-${task.id}-${this.runs}`;
-    const started = new Date(this.clock.now()).toISOString();
+    const executor = this.venue.engine.state.executors.get(task.chosenAgent);
+    const version = task.candidateVersions[task.chosenAgent] ?? executor?.version ?? '';
     const log = [
-      `[simulated runner] ${started}`,
-      `task ${task.id} · executor ${task.chosenAgent} (${task.candidateVersions[task.chosenAgent] ?? '?'})`,
-      `repo ${task.repo} @ ${task.commit}`,
-      `$ ${task.testCommand}`,
-      outcome === 'passed' ? 'tests passed (exit 0)' : 'tests failed (exit 1)',
-      'note: no code was run; this is the sandbox simulation (D20)',
+      '[runner] Simulated run in sandbox mode: no agent or test is executed',
+      `[runner] clone ${task.repo} @ ${task.commit}`,
+      `[agent] ${executor?.name ?? task.chosenAgent} ${version}`.trimEnd(),
+      `[runner] $ ${task.testCommand}`,
+      outcome === 'passed' ? '[runner] tests passed (exit 0)' : '[runner] tests failed (exit 1)',
     ].join('\n');
     const r = this.venue.apply({ type: 'settle', taskId: task.id, outcome, log, runId });
     if (!r.ok) this.opts.log?.(`simulated runner: settle ${task.id} rejected: ${r.code} ${r.error}`);

@@ -9,9 +9,9 @@ export interface TestLine {
   ok: boolean;
 }
 
-/** A log line that may wrap only after a path or identifier separator, never inside a word. */
+/** A log line that may wrap only after "/" or "::", so paths and test ids break at their joints and versions never split. */
 function breakable(line: string): ComponentChildren {
-  const parts = line.split(/(?<=[/_:.])/);
+  const parts = line.split(/(?<=\/|::)/);
   return parts.map((part, i) => (i === 0 ? part : [<wbr key={i} />, part]));
 }
 

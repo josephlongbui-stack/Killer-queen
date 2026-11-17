@@ -32,7 +32,7 @@ export function Leaderboard({ ctx }: { ctx: Ctx }) {
         ) : sorted.length === 0 ? (
           <EmptyState title={by === 'profit' ? 'Nobody has traded yet' : 'No settled positions to score yet'} hint={by === 'profit' ? 'The first trade puts a name here.' : 'Accuracy needs markets that settled on a test result.'} />
         ) : (
-          <Table caption={`Traders ranked by ${by}`} testId="leaderboard" columns={[{ key: 'r', label: '#', width: 'narrow' }, { key: 'n', label: 'Trader' }, { key: 'o', label: 'Organization', hideSm: true }, { key: 'p', label: 'Profit', align: 'right' }, { key: 'z', label: 'Realized', align: 'right', hideSm: true }, { key: 'b', label: 'Brier', align: 'right', hideXs: true }, { key: 'h', label: 'Right', align: 'right', hideSm: true }]}>
+          <Table caption={`Traders ranked by ${by}`} testId="leaderboard" columns={[{ key: 'r', label: '#', width: 'narrow' }, { key: 'n', label: 'Trader' }, { key: 'o', label: 'Organization', hideSm: true }, { key: 'p', label: 'Profit', align: 'right' }, { key: 'z', label: 'Realized after fees', align: 'right', hideSm: true }, { key: 'b', label: 'Brier', align: 'right', hideXs: true }, { key: 'h', label: 'Right', align: 'right', hideSm: true }]}>
             {sorted.map((r) => (
               <Tr key={r.id} class={ctx.me?.id === r.id ? 'me' : ''}>
                 <Td align="right" class="ink-3">
@@ -55,7 +55,8 @@ export function Leaderboard({ ctx }: { ctx: Ctx }) {
                   <Money cents={r.profit} signed />
                 </Td>
                 <Td align="right" hideSm>
-                  <Money cents={r.realized} signed />
+                  {/* Same definition as the Portfolio: realized profit net of the fees paid. */}
+                  <Money cents={r.realized - r.fees} signed />
                 </Td>
                 <Td align="right" hideXs>
                   {r.brier === null ? <span class="ink-3">—</span> : r.brier.toFixed(3)}

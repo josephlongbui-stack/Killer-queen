@@ -7,6 +7,15 @@ const SETTLE_GAP = 0.1;
 
 const whenShort = (ms: number): string => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+/**
+ * Baseline for the settlement label: the first candidate whose text (about 12 px tall) clears the last trade's line by
+ * 4 px and stays inside the plot. Candidates: under the marker, over it, over the line, under the line.
+ */
+function labelY(marker: number, line: number, H: number): number {
+  const fits = (b: number) => b - 12 >= 0 && b + 2 <= H && (b + 2 < line - 4 || b - 12 > line + 4);
+  return [marker + 14, marker - 6, line - 8, line + 16].find(fits) ?? marker - 6;
+}
+
 export interface ChartPoint {
   at: number;
   price: number;
@@ -87,6 +96,8 @@ export function PriceChart({ points, last, height, settled }: { points: ChartPoi
       onPointerMove={(e: PointerEvent) => pick(e.clientX)}
       onPointerDown={(e: PointerEvent) => pick(e.clientX)}
       onPointerLeave={(e: PointerEvent) => e.pointerType === 'mouse' && setActive(null)}
+      onPointerUp={(e: PointerEvent) => e.pointerType !== 'mouse' && setActive(null)}
+      onPointerCancel={() => setActive(null)}
       onFocus={() => setActive((a) => a ?? n - 1)}
       onBlur={() => setActive(null)}
       onKeyDown={onKey}
@@ -109,11 +120,9 @@ export function PriceChart({ points, last, height, settled }: { points: ChartPoi
               <text class="axis" x="0" y={H + 14}>
                 {whenShort(points[0]!.at)}
               </text>
-              {!settled && (
-                <text class="axis end" x={W} y={H + 14}>
-                  {whenShort(points[n - 1]!.at)}
-                </text>
-              )}
+              <text class="axis end" x={settled ? plotW : W} y={H + 14}>
+                {whenShort(points[n - 1]!.at)}
+              </text>
             </>
           )}
           {n === 1 && <circle class="last" cx={x(0)} cy={y(points[0]!.price)} r="4" />}
@@ -122,8 +131,8 @@ export function PriceChart({ points, last, height, settled }: { points: ChartPoi
             <g class={`settle-mark ${settled.tone}`}>
               <path class="settle-path" d={`M${plotW.toFixed(1)},${y(points[n - 1]!.price).toFixed(1)} H${vx.toFixed(1)} V${y(settled.price).toFixed(1)} H${W.toFixed(1)}`} />
               <circle cx={W} cy={y(settled.price)} r="4" />
-              {/* Left of the connector, on the marker's side of the axis, so the line never runs through the words. */}
-              <text class="settle-label" x={vx - 6} y={settled.price >= 50 ? y(settled.price) + 14 : y(settled.price) - 6}>
+              {/* Left of the connector, on whichever side keeps the words off the price line and inside the plot. */}
+              <text class="settle-label" x={vx - 6} y={labelY(y(settled.price), y(points[n - 1]!.price), H)}>
                 {settled.label}
               </text>
             </g>

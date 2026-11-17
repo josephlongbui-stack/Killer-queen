@@ -44,6 +44,9 @@ describe('bots over HTTP', () => {
       assert.deepEqual(s.booted.bots.map((b) => b.name), ['mm', 'sim']);
       assert.ok(s.booted.venue.engine.account('sim-1') && s.booted.venue.engine.account('sim-2'));
       assert.equal(s.booted.venue.engine.account('sim-1')!.org, 'Killer Queen Sim');
+      // Named for how each one reads a packet, not numbered placeholders.
+      assert.equal(s.booted.venue.engine.account('sim-1')!.name, 'House bot: Track record');
+      assert.equal(s.booted.venue.engine.account('sim-2')!.name, 'House bot: Scope');
       const cust = await s.signup('Boot customer', 'customer');
       const created = await s.api('POST', '/api/tasks', { token: cust.apiKey, body: { ...TASK, candidateAgents: ['codex', 'claude-code', 'gemini-cli'] } });
       const taskId = created.body.task.id;

@@ -100,6 +100,7 @@ function App() {
   const [tick, setTick] = useState(0);
   const [theme, setTheme] = useState<Theme>(readTheme());
   const [demo, setDemo] = useState(false);
+  const [live, setLive] = useState(false);
   const [createdKey, setCreatedKey] = useState<string | null>(null);
   const refreshMe = async () => {
     if (!getKey()) return setMe(null);
@@ -116,8 +117,11 @@ function App() {
   };
   useEffect(() => {
     void refreshMe();
-    api<{ demo?: boolean }>('GET', '/api/health')
-      .then((h) => setDemo(!!h.demo))
+    api<{ demo?: boolean; mode?: string }>('GET', '/api/health')
+      .then((h) => {
+        setDemo(!!h.demo);
+        setLive(h.mode === 'live');
+      })
       .catch(() => undefined);
     // Live updates over server-sent events, coalesced to one refresh per 500 ms; a slow poll is the fallback.
     let pending: ReturnType<typeof setTimeout> | null = null;
@@ -184,7 +188,8 @@ function App() {
   } else if (path === 'contact') {
     screen = <Contact />;
     title = 'Contact';
-  } else if (path === 'kitchen-sink') {
+  } else if (path === 'kitchen-sink' && !live) {
+    // The component catalog is for building the app; a live exchange does not serve it.
     screen = <KitchenSink ctx={ctx} />;
     title = 'Components';
   } else {

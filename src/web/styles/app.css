@@ -35,13 +35,17 @@
 /* Market */
 .crumb { margin-bottom: var(--sp-2); }
 .crumb a { color: var(--ink-2); }
-.market { display: grid; grid-template-columns: var(--side-col) minmax(0, 1fr) var(--side-col); grid-template-rows: auto 1fr; grid-template-areas: "packet centre ticket" "packet centre yours"; gap: var(--sp-4); align-items: start; }
+/* Centre (chance, chart, result) and lower (book, theses) share the middle column; the side column (ticket, then
+   your position) and the packet span both rows, so the ticket's height never opens a gap between chart and book. */
+.market { display: grid; grid-template-columns: var(--side-col) minmax(0, 1fr) var(--side-col); grid-template-rows: auto 1fr; grid-template-areas: "packet centre side" "packet lower side"; gap: var(--sp-4); align-items: start; }
 .market .col-centre { grid-area: centre; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-.market .col-ticket { grid-area: ticket; position: sticky; top: calc(var(--topbar-h) + var(--sp-4)); }
+.market .col-lower { grid-area: lower; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.market .col-side { grid-area: side; align-self: stretch; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.market .col-ticket { position: sticky; top: calc(var(--topbar-h) + var(--sp-4)); }
 .market .col-packet { grid-area: packet; display: flex; flex-direction: column; gap: var(--sp-4); }
-.market .col-yours { grid-area: yours; display: flex; flex-direction: column; gap: var(--sp-4); }
-/* After trading closes the ticket has nothing to say, so the trader's own result takes its column. */
-.market .col-yours.in-ticket-col { grid-area: ticket; position: sticky; top: calc(var(--topbar-h) + var(--sp-4)); }
+.market .col-yours { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* After trading closes the ticket has nothing to say, so the trader's own result takes its place and stays in view. */
+.market .col-yours.in-ticket-col { position: sticky; top: calc(var(--topbar-h) + var(--sp-4)); }
 .chance-hero { display: flex; align-items: flex-end; gap: var(--sp-4); flex-wrap: wrap; }
 .chance-hero .hero-line { padding-bottom: var(--sp-2); max-width: var(--measure); }
 .chance-hero .hero-line b { color: var(--ink); font-weight: 500; }
@@ -54,19 +58,19 @@
 .sticky-bar { display: none; }
 /* Below 1200 px three columns would leave the centre narrower than its sidebars, so the packet moves under the centre. */
 @media (max-width: 1200px) {
-  .market { grid-template-columns: minmax(0, 1fr) var(--side-col); grid-template-rows: auto auto auto; grid-template-areas: "centre ticket" "centre yours" "packet packet"; }
+  .market { grid-template-columns: minmax(0, 1fr) var(--side-col); grid-template-rows: auto auto auto; grid-template-areas: "centre side" "lower side" "packet packet"; }
 }
 @media (max-width: 720px) {
   /* One column, in the brief's phone order: chance and chart, the result, your side, the packet, then the book and theses. */
   .market { grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: none; }
-  .market .col-centre { display: contents; }
-  .market .col-centre > * { order: 1; min-width: 0; }
-  .market .col-yours, .market .col-ticket, .market .col-packet { grid-area: auto; }
+  .market .col-centre, .market .col-lower, .market .col-packet { grid-area: auto; }
+  .market .col-side { display: contents; }
+  .market .col-centre { order: 1; }
   .market .col-yours, .market .col-yours.in-ticket-col { order: 2; position: static; }
   .market .col-ticket { display: none; }
   .market .col-ticket.summary-col { display: block; order: 3; position: static; }
   .market .col-packet { order: 4; }
-  .market .col-centre > .book-panel, .market .col-centre > .market-tabs { order: 5; }
+  .market .col-lower { order: 5; }
   .sticky-bar { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); position: sticky; bottom: 0; z-index: 5; padding: var(--sp-2) var(--gutter-mobile); background: var(--surface); border-top: var(--hairline) solid var(--rule-strong); box-shadow: var(--shadow-float); margin: var(--sp-4) calc(-1 * var(--gutter-mobile)) calc(-1 * var(--sp-8)); width: calc(100% + 2 * var(--gutter-mobile)); }
   .sticky-bar .btn { height: var(--touch); }
   .sticky-bar.one { grid-template-columns: 1fr; }
@@ -114,3 +118,6 @@
   .summary .note { margin-left: 0; width: 100%; }
   .page-head-aside { width: 100%; justify-content: space-between; }
 }
+/* Arena filters: tabs on a desk, a select on a phone. */
+.arena-filter-select { display: none; }
+@media (max-width: 720px) { .arena-filter-tabs { display: none; } .arena-filter-select { display: block; width: 100%; } }
