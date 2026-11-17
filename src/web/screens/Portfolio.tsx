@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import type { Ctx } from '../main.js';
-import { Button, EmptyState, FetchError, Money, PageHead, Panel, SectionHead, Skeleton, StatusPill, Table, Td, TitleCell, Tr, count, dollars, toast } from '../ui/index.js';
+import { Button, EmptyState, FetchError, StaleNotice, Money, PageHead, Panel, SectionHead, Skeleton, StatusPill, Table, Td, TitleCell, Tr, count, dollars, toast } from '../ui/index.js';
 import { words } from './Market.js';
 
 export function Portfolio({ ctx }: { ctx: Ctx }) {
   const [pf, setPf] = useState<any | null>(null);
   const [titles, setTitles] = useState<Record<string, { title: string; agent: string; taskId: string }>>({});
   const [error, setError] = useState<any | null>(null);
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const load = () =>
     Promise.all([api('GET', '/api/portfolio'), api<{ tasks: any[] }>('GET', '/api/tasks').catch(() => ({ tasks: [] }))])
       .then(([p, t]) => {
         setPf(p);
+        setLoadedAt(Date.now());
         const map: Record<string, { title: string; agent: string; taskId: string }> = {};
         for (const e of t.tasks) for (const m of e.markets) map[m.marketId] = { title: e.task.title, agent: `${m.executor.name} ${m.executor.version}`, taskId: e.task.id };
         setTitles(map);
@@ -23,7 +25,7 @@ export function Portfolio({ ctx }: { ctx: Ctx }) {
   }, [ctx.tick, ctx.me?.id]);
 
   if (!ctx.me) return <EmptyState page title="Sign in to see your portfolio" hint="New traders start with $1,000 in play money." action={{ href: '#/signin', label: 'Sign in' }} />;
-  if (error) return <FetchError error={error} retry={() => void load()} />;
+  if (error && !pf) return <FetchError error={error} retry={() => void load()} />;
   if (!pf)
     return (
       <>
@@ -46,6 +48,7 @@ export function Portfolio({ ctx }: { ctx: Ctx }) {
   const agentOf = (executorId: string, market: string) => titles[market]?.agent ?? executorId;
   return (
     <>
+      {error && <StaleNotice error={error} since={loadedAt} retry={() => void load()} />}
       <PageHead title="Portfolio" />
       <div class="summary" data-testid="balances"><dl class="summary-list">
         <div class="hero">

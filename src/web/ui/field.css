@@ -22,3 +22,9 @@ textarea.input { height: auto; min-height: calc(var(--control-h) * 3); padding: 
 .input-suffix .sfx { position: absolute; right: var(--sp-3); top: 50%; transform: translateY(-50%); color: var(--ink-3); font-size: var(--t-dense); pointer-events: none; }
 textarea.input { resize: none; }
 @media (max-width: 720px) { .input, .select select { height: var(--touch); } .check { min-height: var(--touch); align-items: center; } .check input { margin-top: 0; } }
+/* Show / hide toggle inside a secret field. */
+.input-suffix.key-input { display: block; }
+.input-suffix.key-input .input { padding-right: calc(var(--sp-16) + var(--sp-2)); }
+.input-suffix .reveal { position: absolute; right: var(--sp-1); top: 50%; transform: translateY(-50%); min-height: var(--sp-6); padding: 0 var(--sp-2); border: 0; border-radius: var(--r-control); background: transparent; color: var(--ink); font-size: var(--t-dense); line-height: var(--t-dense-lh); font-weight: 500; cursor: pointer; }
+.input-suffix .reveal:hover { background: var(--surface-sunken); }
+@media (max-width: 720px) { .input-suffix .reveal { min-height: var(--touch); min-width: var(--touch); } }

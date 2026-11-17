@@ -1,5 +1,8 @@
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); height: var(--control-h); padding: 0 var(--sp-3); border: var(--hairline) solid var(--rule-strong); border-radius: var(--r-control); background: var(--surface); color: var(--ink); font-size: var(--t-ui); line-height: var(--t-ui-lh); font-weight: 500; cursor: pointer; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
 .btn:hover { background: var(--surface-sunken); text-decoration: none; }
+/* Pressed: a visible change within the tap, no movement (the design system bans hover lift). */
+.btn { transition: background-color 120ms ease-out, border-color 120ms ease-out, filter 120ms ease-out; }
+.btn:active { filter: brightness(0.9); }
 .btn:disabled, .btn[aria-disabled="true"] { background: var(--surface-sunken); color: var(--ink-3); border-color: var(--rule-strong); cursor: default; pointer-events: none; }
 .btn[data-armed="1"] { background: var(--no); color: var(--on-ink); border-color: var(--no); }
 .btn.lg { height: var(--control-h-lg); padding: 0 var(--sp-4); }

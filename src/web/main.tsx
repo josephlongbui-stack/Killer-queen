@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import './styles/index.css';
 import './styles/app.css';
 import { api, getKey, setKey } from './api.js';
+import { routePath } from './route.js';
 import { Account, SignIn } from './screens/Account.js';
 import { Agents } from './screens/Agents.js';
 import { Arena } from './screens/Arena.js';
@@ -56,9 +57,16 @@ applyTheme(readTheme());
 function useHash(): string {
   const [hash, setHash] = useState(location.hash || '#/');
   useEffect(() => {
+    let lastPath = routePath(location.hash || '#/');
     const on = () => {
-      setHash(location.hash || '#/');
-      scrollTo(0, 0);
+      const next = location.hash || '#/';
+      setHash(next);
+      // A new page, not just a new filter: start at the top and tell assistive tech where it is now.
+      if (routePath(next) !== lastPath) {
+        lastPath = routePath(next);
+        scrollTo(0, 0);
+        requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
+      }
     };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
@@ -143,7 +151,7 @@ function App() {
     void refreshMe();
   }, [tick]);
   const ctx: Ctx = { me, refreshMe, toast: (msg, err) => toast(msg, err ? 'error' : 'ok'), tick };
-  const [path, ...rest] = hash.slice(1).split('/').filter(Boolean);
+  const [path, ...rest] = routePath(hash).slice(1).split('/').filter(Boolean);
   const id = rest[0] ? decodeURIComponent(rest[0].split('?')[0]!) : '';
   let screen: ComponentChildren;
   let title: string | null = null;
@@ -198,8 +206,19 @@ function App() {
   };
   return (
     <>
-      <TopBar me={me} hash={hash} demo={demo} dark={dark} onTheme={cycleTheme} onSignOut={signOut} />
-      <main class="wrap page">
+      <a
+        class="skip-link"
+        href="#main"
+        onClick={(e: Event) => {
+          // Hash routes own the fragment, so the skip link moves focus itself instead of navigating.
+          e.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
+      <TopBar me={me} hash={routePath(hash)} demo={demo} dark={dark} onTheme={cycleTheme} onSignOut={signOut} />
+      <main class="wrap page" id="main" tabIndex={-1}>
         <Boundary hash={hash}>{screen}</Boundary>
       </main>
       <Footer />

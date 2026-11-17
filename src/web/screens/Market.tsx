@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api.js';
+import { useHashParam } from '../route.js';
 import { useTitle, type Ctx } from '../main.js';
-import { BookLadder, Button, ChangeCell, Countdown, count, EmptyState, FetchError, Icon, IconButton, Money, OrderTicket, PacketView, Panel, PanelBody, PanelHead, PriceCell, PriceChart, SettlementPanel, Skeleton, StatusPill, Tabs, ThesisList, TradeList, dollars, marketStatus, toast, type OrderInput } from '../ui/index.js';
+import { BookLadder, Button, ChangeCell, Countdown, count, EmptyState, FetchError, StaleNotice, Icon, IconButton, Money, OrderTicket, PacketView, Panel, PanelBody, PanelHead, PriceCell, PriceChart, SettlementPanel, Skeleton, StatusPill, Tabs, ThesisList, TradeList, dollars, marketStatus, toast, type OrderInput } from '../ui/index.js';
 import { when } from '../ui/PacketView.js';
 
 export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
@@ -9,8 +10,9 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
   const [task, setTask] = useState<any | null>(null);
   const [pf, setPf] = useState<any | null>(null);
   const [error, setError] = useState<any | null>(null);
-  const [tab, setTab] = useState<'theses' | 'trades'>('theses');
+  const [tab, setTab] = useHashParam<'theses' | 'trades'>('tab', 'theses', ['theses', 'trades']);
   const [sheet, setSheet] = useState<null | 'yes' | 'no'>(null);
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   // The sheet is a dialog: focus moves in when it opens and back to the bar when it closes.
   useEffect(() => {
@@ -29,6 +31,7 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
       .then((x) => {
         setV(x);
         setError(null);
+        setLoadedAt(Date.now());
         return api('GET', `/api/tasks/${encodeURIComponent(x.market.taskId)}`).then(setTask).catch(() => undefined);
       })
       .catch((e) => setError(e.status === 404 ? 'not_found' : e));
@@ -52,7 +55,8 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
   }, [v?.market.status]);
 
   if (error === 'not_found') return <EmptyState page title="There is no market at this address" hint="It may have been removed, or the link is wrong." action={{ href: '#/', label: 'Go to the Arena' }} />;
-  if (error) return <FetchError error={error} retry={() => void load()} />;
+  const fresh = v && v.market.id === id;
+  if (error && !fresh) return <FetchError error={error} retry={() => void load()} />;
   if (!v)
     return (
       <div class="market">
@@ -260,6 +264,7 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
 
   return (
     <>
+      {error && <StaleNotice error={error} since={loadedAt} retry={() => void load()} />}
       <h1 class="sr-only">
         {name} on {p.title}
       </h1>
@@ -282,7 +287,15 @@ export function Market({ ctx, id }: { ctx: Ctx; id: string }) {
               </span>
             )}
           </div>
-          <PriceChart points={v.priceHistory} last={m.lastPrice} />
+          <PriceChart
+            points={v.priceHistory}
+            last={m.lastPrice}
+            settled={
+              m.status === 'settled' && m.settlementPrice !== null
+                ? { price: m.settlementPrice, tone: m.outcome === 'passed' ? 'yes' : m.outcome === 'failed' ? 'no' : 'neutral', label: m.outcome === 'passed' || m.outcome === 'failed' ? `Yes paid ${m.settlementPrice}¢` : `Settled at ${m.settlementPrice}¢` }
+                : null
+            }
+          />
           {onTests && task && task.task.chosenAgent === m.executorId && (
             <SettlementPanel outcome={m.outcome} agentName={name} log={task.task.runLog} settledAt={task.task.resolvedAt} closingPrice={m.closingPrice} animate={animateSettle} onDone={() => void ctx.refreshMe()} position={closed && (closed.closed.yes > 0 || closed.closed.no > 0) ? { side: closed.closed.yes > 0 ? 'yes' : 'no', quantity: closed.closed.yes > 0 ? closed.closed.yes : closed.closed.no, payout: closed.payout } : null} />
           )}

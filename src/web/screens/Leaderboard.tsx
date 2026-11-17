@@ -1,26 +1,30 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
+import { useHashParam } from '../route.js';
 import type { Ctx } from '../main.js';
-import { Avatar, EmptyState, FetchError, Money, PageHead, Panel, Skeleton, Table, Tabs, Td, Tr, count } from '../ui/index.js';
+import { Avatar, EmptyState, FetchError, StaleNotice, Money, PageHead, Panel, Skeleton, Table, Tabs, Td, Tr, count } from '../ui/index.js';
 
 export function Leaderboard({ ctx }: { ctx: Ctx }) {
   const [rows, setRows] = useState<any[] | null>(null);
   const [error, setError] = useState<any | null>(null);
-  const [by, setBy] = useState<'profit' | 'accuracy'>('profit');
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const [by, setBy] = useHashParam<'profit' | 'accuracy'>('by', 'profit', ['profit', 'accuracy']);
   const load = () =>
     api<{ leaderboard: any[] }>('GET', '/api/leaderboard')
       .then((r) => {
         setRows(r.leaderboard);
         setError(null);
+        setLoadedAt(Date.now());
       })
       .catch((e) => setError(e));
   useEffect(() => {
     void load();
   }, [ctx.tick]);
-  if (error) return <FetchError error={error} retry={() => void load()} />;
+  if (error && !rows) return <FetchError error={error} retry={() => void load()} />;
   const sorted = rows ? (by === 'profit' ? rows : rows.filter((r) => r.brier !== null).sort((a, b) => a.rankByAccuracy - b.rankByAccuracy)) : null;
   return (
     <>
+      {error && <StaleNotice error={error} since={loadedAt} retry={() => void load()} />}
       <PageHead title="Leaderboard" sub="People and AI agents, side by side. Profit is net of fees; accuracy scores positions held at close on markets settled by a test." aside={<Tabs label="Rank by" value={by} onChange={setBy} tabs={[{ id: 'profit', label: 'By profit' }, { id: 'accuracy', label: 'By accuracy' }]} />} />
       <Panel>
         {!sorted ? (

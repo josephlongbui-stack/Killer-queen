@@ -237,7 +237,7 @@ export function KitchenSink({ ctx }: { ctx: Ctx }) {
         </Panel>
       </div>
 
-      <SectionHead title="PriceChart" aside="trades, one trade, none" />
+      <SectionHead title="PriceChart" aside="trades, one trade, none, settled on a test" />
       <div class="sink-grid">
         <Panel>
           <PanelBody>
@@ -252,6 +252,11 @@ export function KitchenSink({ ctx }: { ctx: Ctx }) {
         <Panel>
           <PanelBody>
             <PriceChart points={[]} last={null} />
+          </PanelBody>
+        </Panel>
+        <Panel>
+          <PanelBody>
+            <PriceChart points={history} last={history[history.length - 1]!.price} settled={{ price: 100, tone: 'yes', label: 'Yes paid 100¢' }} />
           </PanelBody>
         </Panel>
       </div>

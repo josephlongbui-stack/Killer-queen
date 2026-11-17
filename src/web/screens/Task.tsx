@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import { useTitle, type Ctx } from '../main.js';
-import { AgentRow, Button, Countdown, EmptyState, FetchError, OddsRail, PageHead, Panel, PanelBody, PanelHead, SectionHead, SettlementPanel, Skeleton, StatusPill, Table, count, railMarkers, taskStatus, type MarketSummary } from '../ui/index.js';
+import { AgentRow, Button, Countdown, EmptyState, FetchError, StaleNotice, OddsRail, PageHead, Panel, PanelBody, PanelHead, SectionHead, SettlementPanel, Skeleton, StatusPill, Table, count, railMarkers, taskStatus, type MarketSummary } from '../ui/index.js';
 import { when } from '../ui/PacketView.js';
 
 interface View {
@@ -16,6 +16,7 @@ export function Task({ ctx, id }: { ctx: Ctx; id: string }) {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<any | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const seenUnresolved = useRef(false);
   const [animateSettle, setAnimateSettle] = useState(false);
   const load = () =>
@@ -23,6 +24,7 @@ export function Task({ ctx, id }: { ctx: Ctx; id: string }) {
       .then((v) => {
         setView(v);
         setError(null);
+        setLoadedAt(Date.now());
       })
       .catch((e) => setError(e.status === 404 ? 'not_found' : e));
   useEffect(() => {
@@ -44,7 +46,8 @@ export function Task({ ctx, id }: { ctx: Ctx; id: string }) {
   }, [view?.task.status]);
 
   if (error === 'not_found') return <EmptyState page title="There is no task at this address" hint="It may have been removed, or the link is wrong." action={{ href: '#/', label: 'Go to the Arena' }} />;
-  if (error) return <FetchError error={error} retry={() => void load()} />;
+  const fresh = view && view.task.id === id;
+  if (error && !fresh) return <FetchError error={error} retry={() => void load()} />;
   if (!view)
     return (
       <>
@@ -90,6 +93,7 @@ export function Task({ ctx, id }: { ctx: Ctx; id: string }) {
     );
   return (
     <>
+      {error && <StaleNotice error={error} since={loadedAt} retry={() => void load()} />}
       <span class="sr-only" data-testid="task-status">
         {t.status}
       </span>

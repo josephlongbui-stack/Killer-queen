@@ -9,7 +9,7 @@
 .nav a.on { color: var(--ink); background: var(--surface-sunken); }
 .nav a:hover { text-decoration: none; color: var(--ink); }
 .topbar .spacer { flex: 1; }
-.balance { display: inline-flex; align-items: baseline; gap: var(--sp-2); color: var(--ink); white-space: nowrap; }
+.balance { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--control-h); padding: 0 var(--sp-1); color: var(--ink); white-space: nowrap; border-radius: var(--r-control); }
 .balance:hover { text-decoration: none; }
 .balance .lbl { font-size: var(--t-caption); line-height: var(--t-caption-lh); color: var(--ink-3); }
 .balance .amt { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -25,7 +25,7 @@
 .footer { margin-top: auto; border-top: var(--hairline) solid var(--rule); }
 .footer-inner { display: flex; justify-content: space-between; gap: var(--sp-4); padding-top: var(--sp-4); padding-bottom: var(--sp-4); font-size: var(--t-dense); line-height: var(--t-dense-lh); color: var(--ink-2); flex-wrap: wrap; }
 .footer-links { display: inline-flex; gap: var(--sp-4); }
-.footer a { color: var(--ink-2); }
+.footer a { color: var(--ink-2); display: inline-flex; align-items: center; min-height: var(--sp-6); }
 @media (max-width: 720px) {
   .topbar-inner { gap: var(--sp-3); }
   .topbar .nav, .topbar-account, .topbar .theme-btn, .topbar-demo { display: none; }
@@ -36,3 +36,5 @@
 @media (max-width: 360px) {
   .balance:not(.role) .lbl { display: none; }
 }
+@media (max-width: 720px) { .balance, .footer a { min-height: var(--touch); } }
+@media (max-width: 720px) { .wordmark { display: inline-flex; align-items: center; min-height: var(--touch); } }

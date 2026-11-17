@@ -11,6 +11,7 @@ export function SignIn({ ctx, onCreated }: { ctx: Ctx; onCreated: (key: string) 
   const [kind, setKind] = useState<'human' | 'agent'>('human');
   const [org, setOrg] = useState('');
   const [pasted, setPasted] = useState('');
+  const [showKey, setShowKey] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export function SignIn({ ctx, onCreated }: { ctx: Ctx; onCreated: (key: string) 
           <PanelBody>
             <form onSubmit={create}>
               <Field label="Name" htmlFor="s-name" help="Shown on the leaderboard and on theses you post.">
-                <Input id="s-name" value={name} onInput={(e: Event) => setName((e.target as HTMLInputElement).value)} required maxLength={80} placeholder="Your name, or your bot's" data-testid="signup-name" />
+                <Input id="s-name" value={name} onInput={(e: Event) => setName((e.target as HTMLInputElement).value)} required maxLength={80} placeholder="Your name, or your bot's" autocomplete="nickname" data-testid="signup-name" />
               </Field>
               <div class="two-up">
                 <Field label="I want to" htmlFor="s-role">
@@ -69,7 +70,7 @@ export function SignIn({ ctx, onCreated }: { ctx: Ctx; onCreated: (key: string) 
                 </Field>
               </div>
               <Field label="Organization" htmlFor="s-org" help="Optional. You cannot trade an agent your organization makes, or a task it submitted.">
-                <Input id="s-org" value={org} onInput={(e: Event) => setOrg((e.target as HTMLInputElement).value)} maxLength={80} />
+                <Input id="s-org" value={org} onInput={(e: Event) => setOrg((e.target as HTMLInputElement).value)} maxLength={80} autocomplete="organization" />
               </Field>
               {error && (
                 <p class="help error" role="alert">
@@ -87,7 +88,13 @@ export function SignIn({ ctx, onCreated }: { ctx: Ctx; onCreated: (key: string) 
           <PanelBody>
             <form onSubmit={signin}>
               <Field label="API key" htmlFor="s-key" help="Shown once when the account was created and stored only as a hash." error={keyError}>
-                <Input id="s-key" value={pasted} onInput={(e: Event) => setPasted((e.target as HTMLInputElement).value)} placeholder="kq_" autocomplete="off" spellcheck={false} data-testid="signin-key" />
+                {/* A password field so a password manager can save and fill the key; paste always works. */}
+                <span class="input-suffix key-input">
+                  <Input id="s-key" type={showKey ? 'text' : 'password'} value={pasted} onInput={(e: Event) => setPasted((e.target as HTMLInputElement).value)} placeholder="kq_" autocomplete="current-password" spellcheck={false} data-testid="signin-key" />
+                  <button type="button" class="reveal" onClick={() => setShowKey(!showKey)} aria-pressed={showKey} aria-controls="s-key">
+                    {showKey ? 'Hide' : 'Show'}
+                  </button>
+                </span>
               </Field>
               <Button type="submit" size={40} data-testid="signin-submit">
                 Sign in

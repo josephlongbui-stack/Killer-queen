@@ -25,3 +25,8 @@
   .agent-table .quick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); width: 100%; }
   .agent-table .quick .btn { height: var(--touch); }
 }
+/* Phones: the agent name and the task title are the row's real targets, so each one covers its whole cell. */
+@media (max-width: 720px) {
+  .agent-table td.agent-cell, .agent-table td.task-cell { position: relative; }
+  .agent-table td.agent-cell a.agent-name::after, .agent-table td.task-cell a.title::after { content: ""; position: absolute; inset: 0; }
+}

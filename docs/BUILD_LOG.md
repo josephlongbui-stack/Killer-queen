@@ -495,3 +495,12 @@ blocked (with exactly what the owner needs to provide).
 - Verified after round 2: 0 axe violations on every route in both themes and
   widths, no horizontal scroll at 390, the browser click path (sign up, trade,
   decide, settle) with no page errors, `npm test` green.
+
+## 2026-11-17 — UI/UX Pro Max pass (plan 001)
+- Audited the web app against the ui-ux-pro-max skill's rules with a browser
+  probe and source checks; the skill's one-shot design system (dark-only, Fira,
+  enterprise landing page) did not fit this product and was not adopted, so
+  docs/DESIGN_SYSTEM.md stays as it is. Fixes and checks are listed in
+  docs/plans/001-ui-ux-pro-max-pass.md.
+- Mobile (Expo) app not touched in this pass; its controls were already 44 pt
+  and simulator checks still wait on a Mac.

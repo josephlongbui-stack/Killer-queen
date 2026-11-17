@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
+import { useHashParam } from '../route.js';
 import type { Ctx } from '../main.js';
-import { AgentRow, Button, Countdown, EmptyState, FetchError, PageHead, Panel, Skeleton, StatusPill, Table, Tabs, Td, TitleCell, chanceOf, count, taskStatus, type MarketSummary } from '../ui/index.js';
+import { AgentRow, Button, Countdown, EmptyState, FetchError, StaleNotice, PageHead, Panel, Skeleton, StatusPill, Table, Tabs, Td, TitleCell, chanceOf, count, taskStatus, type MarketSummary } from '../ui/index.js';
 import { when } from '../ui/PacketView.js';
 
 type Filter = 'soon' | 'traded' | 'new' | 'progress' | 'settled';
@@ -21,12 +22,14 @@ const repoName = (r: string) => r.replace(/^(https?:\/\/)?github\.com\//, '');
 export function Arena({ ctx }: { ctx: Ctx }) {
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [error, setError] = useState<any | null>(null);
-  const [filter, setFilter] = useState<Filter>('soon');
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const [filter, setFilter] = useHashParam<Filter>('f', 'soon', ['soon', 'traded', 'new', 'progress', 'settled']);
   const load = () =>
     api<{ tasks: Entry[] }>('GET', '/api/tasks')
       .then((r) => {
         setEntries(r.tasks);
         setError(null);
+        setLoadedAt(Date.now());
       })
       .catch((e) => setError(e));
   useEffect(() => {
@@ -42,7 +45,7 @@ export function Arena({ ctx }: { ctx: Ctx }) {
     </div>
   );
 
-  if (error) return <FetchError error={error} retry={() => void load()} />;
+  if (error && !entries) return <FetchError error={error} retry={() => void load()} />;
   if (!entries)
     return (
       <>
@@ -77,6 +80,7 @@ export function Arena({ ctx }: { ctx: Ctx }) {
   return (
     <>
       {intro}
+      {error && <StaleNotice error={error} since={loadedAt} retry={() => void load()} />}
       <PageHead
         title="Arena"
         sub="Will the agent pass the task's tests? Trade before the run."

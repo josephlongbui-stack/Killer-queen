@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import type { Ctx } from '../main.js';
-import { EmptyState, FetchError, PageHead, Panel, SectionHead, Skeleton, Table, Td, Tr, count } from '../ui/index.js';
+import { EmptyState, FetchError, StaleNotice, PageHead, Panel, SectionHead, Skeleton, Table, Td, Tr, count } from '../ui/index.js';
 
 const pct = (n: number | null) => (n === null ? '—' : `${Math.round(n * 100)}%`);
 
@@ -9,20 +9,23 @@ export function Agents({ ctx }: { ctx: Ctx }) {
   const [rows, setRows] = useState<any[] | null>(null);
   const [stats, setStats] = useState<any | null>(null);
   const [error, setError] = useState<any | null>(null);
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const load = () =>
     Promise.all([api<{ executors: any[] }>('GET', '/api/executors'), api('GET', '/api/stats').catch(() => null)])
       .then(([r, s]) => {
         setRows(r.executors);
         setStats(s);
         setError(null);
+        setLoadedAt(Date.now());
       })
       .catch((e) => setError(e));
   useEffect(() => {
     void load();
   }, [ctx.tick]);
-  if (error) return <FetchError error={error} retry={() => void load()} />;
+  if (error && !rows) return <FetchError error={error} retry={() => void load()} />;
   return (
     <>
+      {error && <StaleNotice error={error} since={loadedAt} retry={() => void load()} />}
       <PageHead title="Agents" sub="Each coding agent's record, per version, from markets settled on a real test run. Runs that ended in an infrastructure error do not count." />
       <Panel testId="executors">
         {!rows ? (

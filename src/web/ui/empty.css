@@ -6,3 +6,9 @@
 .empty-hint { max-width: var(--measure); }
 .empty-hint a { text-decoration: underline; text-underline-offset: var(--tick); color: var(--ink); }
 .empty-act { margin-top: var(--sp-3); display: flex; gap: var(--sp-2); }
+.stale { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-4); border: var(--hairline) solid var(--rule-strong); border-left: var(--tick) solid var(--warn); border-radius: var(--r-control); background: var(--warn-tint); color: var(--ink); font-size: var(--t-dense); line-height: var(--t-dense-lh); }
+.stale.error { border-left-color: var(--no); background: var(--no-tint); }
+.stale-icon { color: var(--warn); flex: none; }
+.stale.error .stale-icon { color: var(--no); }
+.stale-text { flex: 1; min-width: 0; }
+.stale-text b { font-weight: 500; }
