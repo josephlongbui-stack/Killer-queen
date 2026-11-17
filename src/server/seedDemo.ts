@@ -276,8 +276,9 @@ const THESES_YES: Thesis[] = [
 ];
 /* A stance after the observation; '' leaves the observation to speak for itself. Mixed in separately so the same
    observation reads differently on different markets. */
-const STANCE_YES = ['Buying Yes.', 'Small Yes position.', 'Adding to my Yes.', 'Yes at this price.', 'Taking the Yes side.', ''];
-const STANCE_NO = ['Buying No.', 'Leaning No.', 'Sold my Yes.', 'No at this price.', 'Taking the No side.', ''];
+// Stances are opinions, not claims about trades: a thesis author may hold nothing in the market.
+const STANCE_YES = ['Leaning Yes.', 'Yes at this price.', 'I would take Yes here.', 'Cheap at this price.', ''];
+const STANCE_NO = ['Leaning No.', 'No at this price.', 'I would take No here.', 'Rich at this price.', ''];
 /** At most this many people post a thesis on one market, as on a real exchange where most traders say nothing. */
 const MAX_THESES_PER_MARKET = 3;
 
@@ -391,6 +392,8 @@ export function seedDemoExchange(venue: Venue, clock: SettableClock, opts: DemoO
   if (venue.engine.state.tasks.size > 0) throw new Error('the demo seed needs an empty exchange');
   const r = rng(opts.seed ?? 20261031);
   const usedTheses = new Map<string, Set<Thesis>>();
+  // Who has posted on each market: one thesis per person per market.
+  const posters = new Map<string, Set<string>>();
   // How often each observation and stance has been used across the whole demo, so the least-used one is picked next.
   const globalUse = new Map<string, number>();
   const leastUsed = <T extends string | Thesis>(xs: T[], key: (x: T) => string): T => {
@@ -527,8 +530,11 @@ export function seedDemoExchange(venue: Venue, clock: SettableClock, opts: DemoO
         });
         if (r() < 0.08 + (i === 0 ? 0.55 : 0)) {
           push(tm + int(20, 400) * 1000, () => {
-            const tr = pick(traders);
             const m = mid();
+            const already = posters.get(m) ?? new Set<string>();
+            posters.set(m, already);
+            const free = traders.filter((x) => !already.has(x.id));
+            const tr = pick(free.length ? free : traders);
             const p = lastPrice[m] ?? price;
             const bullish = p >= 50 ? r() < 0.7 : r() < 0.35;
             const exec = DEFAULT_EXECUTORS.find((e) => e.id === execId)!;
@@ -542,12 +548,16 @@ export function seedDemoExchange(venue: Venue, clock: SettableClock, opts: DemoO
             const all = (bullish ? THESES_YES : THESES_NO).filter(fits);
             const fresh = all.filter((x) => !used.has(x));
             const tpl = leastUsed(fresh.length ? fresh : all, (x) => `t:${x.text}`);
-            used.add(tpl);
             const stance = leastUsed(bullish ? STANCE_YES : STANCE_NO, (x) => `s:${bullish ? 'y' : 'n'}:${x}`);
             const text = `${tpl.text} ${stance}`.trim()
               .replace('{agent}', exec.name).replace('{org}', exec.org).replace('{fw}', t.framework).replace('{repo}', `${t.org}/${t.repo}`).replace('{commit}', t.commit)
               .replace('{k}', String(rec.k)).replace('{n}', String(Math.max(rec.n, 1)));
-            venue.apply({ type: 'comment', account: tr.id, market: m, text, probability: r() < 0.22 ? null : stated });
+            const posted = venue.apply({ type: 'comment', account: tr.id, market: m, text, probability: r() < 0.22 ? null : stated });
+            // Only a thesis the exchange accepted counts toward the market's three.
+            if (posted.ok) {
+              used.add(tpl);
+              already.add(tr.id);
+            }
           });
         }
       });

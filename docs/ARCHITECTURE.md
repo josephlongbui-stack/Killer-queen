@@ -203,8 +203,11 @@ classes run on either:
 - `simTrader.ts`: `AgentTrader(name, client, estimator)`: reads the packet
   once through an `Estimator`, posts the thesis, then on each tick buys IOC at
   the best ask when the edge ≥ 4¢ (size per D24), otherwise rests bids 3¢
-  either side once; at most 3 actions per market. `HeuristicEstimator` is a
-  deterministic packet heuristic with a per-trader jitter.
+  either side once; at most 3 actions per market. `HeuristicEstimator(seed, lens)` is a
+  deterministic packet heuristic: it starts from the per-version record and
+  moves through one lens (track record, scope or risk, D24), with a
+  per-trader jitter; the three sim traders get one lens each and are named
+  for it ("House bot: Track record", "House bot: Scope", "House bot: Risk").
 - `llm/adapters.ts`: `AnthropicAdapter`, `OpenAiAdapter`, `GeminiAdapter`
   build one request each (model id from env) and extract the reply text;
   `parseEstimate` tolerates fences, percent strings and fractions;

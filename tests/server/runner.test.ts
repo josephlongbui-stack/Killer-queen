@@ -223,6 +223,9 @@ describe('baseline over HTTP (D2)', () => {
       assert.equal((await s.api('GET', `/api/tasks/${trivial}`)).body.task.rejectedReason, 'trivial');
       assert.equal((await s.api('GET', `/api/tasks/${flaky}`)).body.task.rejectedReason, 'flaky');
       assert.equal((await s.api('GET', `/api/tasks/${good}`)).body.task.baseline.results.length, 3);
+      const baselineLog: string = (await s.api('GET', `/api/tasks/${good}`)).body.task.baseline.log;
+      assert.match(baselineLog, /Simulated baseline check in sandbox mode/);
+      assert.doesNotMatch(baselineLog, /tsk_|\(D\d+\)/);
     } finally {
       await s.stop();
     }

@@ -108,3 +108,25 @@ when it appears (trading is paused while it shows); the task page keeps 44 px
 chances in table rows (an earlier review asked for that prominence); the
 Agents page still has no one-sentence verdict; Account has no key reissue;
 Terms and Contact have no screenshot set.
+
+## Exchange-auditor review of the bot and seed changes
+
+One blocker, fixed: the scope and risk lenses started from a fixed 55 and
+ignored the per-version record (D24). Every lens now starts from the record;
+`tests/bots/simTrader.test.ts` "every lens starts from the per-version record
+(D24)…" pins it. Risks also fixed: the record lens states 1–2 finished runs
+truthfully instead of "no finished runs"; the risk lens no longer claims to
+beat a price it never read; a test target is quoted only when it is a plain
+relative path, so a customer's test command cannot put a link into a house
+thesis (tested); every lens is checked for restated numbers; one thesis per
+person per market and only accepted theses count toward the cap; seed stances
+are opinions, not trade claims; simulated logs no longer describe clone or
+test steps that never ran, and the baseline log is checked for ids too;
+D24 and ARCHITECTURE.md describe the lenses. Left: seeded agent prices on one
+task are spaced at the target, so a few tasks still finish within 6¢ of each
+other after the price walk; the simulated runner keeps an unused `clock`
+parameter.
+
+Re-verified: npm test (186 pass), axe 0 violations and 0 reflow problems,
+screenshots retaken (a 390 px leaderboard overflow from the longer house-bot
+names was caught and fixed: names wrap, tags stay whole).

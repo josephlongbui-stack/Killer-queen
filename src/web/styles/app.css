@@ -87,7 +87,8 @@
 .foot-note { margin-top: var(--sp-3); max-width: var(--measure); }
 .trader-cell { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .trader-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); min-width: 0; }
-.trader-text > span { white-space: nowrap; }
+.trader-text > span:not(.trader-name) { white-space: nowrap; }
+.trader-name { min-width: 0; overflow-wrap: anywhere; }
 .trader-name { font-weight: 500; color: var(--ink); }
 .table tr.me td { background: var(--surface-sunken); }
 .agent-title { font-size: var(--t-ui); line-height: var(--t-ui-lh); font-weight: 500; }

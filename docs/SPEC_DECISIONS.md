@@ -163,9 +163,17 @@ but land in a later phase (see docs/ROADMAP.md).
   are kept per version, so a new version starts at 50 even for an agent with
   a long record on earlier versions); it moves 40% toward every trade
   (including its own fills) in trade order. The house traders seed their
-  estimate from the same per-version record. Status:
-  `tests/bots/marketMaker.test.ts` "a version bump starts the new version at
-  50…".
+  estimate from the same per-version record (55 with fewer than 3 finished
+  runs on the version), then move it through one of three lenses: track
+  record (record plus half of the prompt signals), scope (prompt length,
+  files named, how narrow the test command is) or risk (time zones,
+  concurrency, migrations, rounding, retries, streaming, golden files, and
+  validation as a strength). Each says in its thesis what it saw, never
+  restating the number, and quotes a test target only when it is a plain
+  relative path. Status: `tests/bots/marketMaker.test.ts` "a version bump
+  starts the new version at 50…"; `tests/bots/simTrader.test.ts` "every lens
+  starts from the per-version record (D24)…" and "risk signals in the prompt
+  lower the estimate…".
 - **D25 Executors are registered by the operator.** There is no HTTP route for
   `upsertExecutor`; the product spec lists none. In sandbox, boot registers
   claude-code, codex and gemini-cli when no executors exist, and

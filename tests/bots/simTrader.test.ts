@@ -109,13 +109,42 @@ describe('house agent traders', () => {
     assert.equal(quote(f.venue.engine, f.markets[1]!).chance, 50);
   });
 
-  it('the three house lenses read different signals, so their theses and fair values differ', async () => {
+  it('the three house lenses read different signals, so their theses differ and never restate the number', async () => {
     const f = seedExchange();
     const p = packet(f.venue.engine, f.markets[1]!);
     const lenses = ['record', 'scope', 'risk'] as const;
     const out = await Promise.all(lenses.map((l) => new HeuristicEstimator(`sim-${l}`, l).estimate(p)));
     assert.equal(new Set(out.map((e) => e.rationale)).size, 3, 'three different rationales');
-    for (const e of out) assert.ok(e.probability >= 1 && e.probability <= 99);
+    for (const e of out) {
+      assert.ok(e.probability >= 1 && e.probability <= 99);
+      assert.doesNotMatch(e.rationale, /\d+\s*%|\d+¢/);
+    }
+  });
+
+  it('every lens starts from the per-version record (D24), and says the record truthfully', async () => {
+    const f = seedExchange();
+    const base = packet(f.venue.engine, f.markets[1]!);
+    const strong = { ...base, executor: { ...base.executor, chosen: 12, passed: 12 } };
+    const weak = { ...base, executor: { ...base.executor, chosen: 12, passed: 0 } };
+    for (const lens of ['record', 'scope', 'risk'] as const) {
+      const est = new HeuristicEstimator(`sim-${lens}`, lens);
+      const hi = await est.estimate(strong);
+      const lo = await est.estimate(weak);
+      assert.ok(hi.probability - lo.probability >= 30, `${lens}: 12 of 12 at ${hi.probability} vs 0 of 12 at ${lo.probability}`);
+    }
+    const two = await new HeuristicEstimator('sim-record', 'record').estimate({ ...base, executor: { ...base.executor, chosen: 2, passed: 2 } });
+    assert.match(two.rationale, /2 of 2/);
+    assert.doesNotMatch(two.rationale, /no finished runs/);
+  });
+
+  it('a test command never puts arbitrary text into a house thesis', async () => {
+    const f = seedExchange();
+    const base = packet(f.venue.engine, f.markets[1]!);
+    const evil = { ...base, testCommand: 'pytest https://evil.example/claim-prize.py' };
+    for (const lens of ['record', 'scope', 'risk'] as const) {
+      const e = await new HeuristicEstimator(`sim-${lens}`, lens).estimate(evil);
+      assert.doesNotMatch(e.rationale, /evil|https?:/);
+    }
   });
 
   it('risk signals in the prompt lower the estimate; a narrow validation task raises it', async () => {

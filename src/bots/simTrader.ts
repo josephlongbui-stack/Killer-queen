@@ -167,9 +167,12 @@ function filesNamed(prompt: string): number {
   return new Set(prompt.match(/[\w./-]+\.(py|ts|tsx|js|go|rs|rb|java|sql)\b/g) ?? []).size;
 }
 
-/** The test target the command narrows to, if any: "tests/api/test_cart.py", "./internal/x", "-k cart". */
+/**
+ * The test file or package the command narrows to ("tests/api/test_cart.py", "./internal/payouts"). Only a plain
+ * relative path is accepted, so a customer's test command can never put a link or other text into a house thesis.
+ */
 function testTarget(cmd: string): string | null {
-  const file = cmd.split(/\s+/).find((t) => /\S+\.(py|ts|tsx|js|go|rs)$/.test(t) || /^\.?\/?[\w-]+\/[\w/-]+$/.test(t));
+  const file = cmd.split(/\s+/).find((t) => t.length <= 80 && (/^[\w-]+(\/[\w.-]+)*\.(py|ts|tsx|js|go|rs)$/.test(t) || /^\.?\/?[\w-]+(\/[\w-]+)+$/.test(t)));
   return file ?? null;
 }
 
@@ -208,10 +211,12 @@ export class HeuristicEstimator implements Estimator {
     const scopeScore = sum(scope);
     const record = chosen >= 3 ? Math.round((100 * passed) / chosen) : null;
 
+    // Every lens starts from the agent's record on this version (D24); the lens decides what moves it from there.
+    const start = record ?? 55;
     let p: number;
-    if (this.lens === 'record') p = (record ?? 50) + Math.round(0.5 * (riskScore + scopeScore));
-    else if (this.lens === 'scope') p = 55 + Math.round(1.5 * scopeScore + 0.6 * riskScore);
-    else p = 55 + Math.round(1.5 * riskScore + 0.6 * scopeScore);
+    if (this.lens === 'record') p = start + Math.round(0.5 * (riskScore + scopeScore));
+    else if (this.lens === 'scope') p = start + Math.round(1.5 * scopeScore + 0.6 * riskScore);
+    else p = start + Math.round(1.5 * riskScore + 0.6 * scopeScore);
     p += (parseInt(sha256(`${this.seed}:${packet.marketId}`).slice(0, 4), 16) % 9) - 4;
     p = clampPrice(p);
 
@@ -220,8 +225,23 @@ export class HeuristicEstimator implements Estimator {
     const best = strengths[0];
     let rationale: string;
     if (this.lens === 'record') {
-      const base = record === null ? `${agent} has no finished runs on this version yet, so I start near even.` : `${agent} has passed ${passed} of ${chosen} runs on this version.`;
-      const adj = worst ? ` The prompt brings ${worst.phrase}, which costs it a few points.` : best ? ` It is ${best.phrase}, which helps.` : ' Nothing in the prompt moves me off that.';
+      const base =
+        chosen === 0
+          ? `${agent} has no finished runs on this version yet, so I start near even.`
+          : record === null
+            ? `${agent} has passed ${passed} of ${chosen} runs on this version, too few to lean on, so I start near even.`
+            : `${agent} has passed ${passed} of ${chosen} runs on this version.`;
+      const tight = scope.find((x) => x.weight > 0);
+      const loose = scope.find((x) => x.weight < 0);
+      const adj = worst
+        ? ` The prompt brings ${worst.phrase}, which costs it a few points.`
+        : best
+          ? ` It is ${best.phrase}, which helps.`
+          : loose
+            ? ` It is ${loose.phrase}, which costs it a little.`
+            : tight
+              ? ` With ${tight.phrase}, I lean a little higher.`
+              : ' Nothing in the prompt moves me much.';
       rationale = base + adj;
     } else if (this.lens === 'scope') {
       const good = scope.filter((x) => x.weight > 0).map((x) => x.phrase);
@@ -233,7 +253,7 @@ export class HeuristicEstimator implements Estimator {
           : 'Medium-sized change with an ordinary test command; I have no strong read on scope.';
     } else {
       rationale = worst
-        ? `The risk here is ${worst.phrase}${risks.length > 1 ? `, plus ${risks.filter((x) => x !== worst).map((x) => x.phrase).join(' and ')}` : ''}. Agents get that wrong more often than the price suggests.`
+        ? `The risk here is ${worst.phrase}${risks.length > 1 ? `, plus ${risks.filter((x) => x !== worst).map((x) => x.phrase).join(' and ')}` : ''}. Agents often get that wrong in a single run.`
         : best
           ? `This is ${best.phrase}, a pattern agents handle well. I see nothing in the prompt that usually trips them.`
           : 'No known trap in the prompt: no time zones, concurrency, migrations or exact-output tests.';

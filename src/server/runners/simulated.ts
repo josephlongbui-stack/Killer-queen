@@ -97,8 +97,9 @@ export class SimulatedRunner {
     // Written for traders, like a real runner log: no internal ids or doc references, and it says it is a simulation.
     const log = [
       '[runner] Simulated baseline check in sandbox mode: no code is run',
-      `[runner] clone ${task.repo} @ ${task.commit}`,
-      ...results.map((r, i) => `[runner] run ${i + 1} of ${results.length}: $ ${task.testCommand}, ${r === 'failed' ? 'tests failed (exit 1)' : 'tests passed (exit 0)'}`),
+      `[runner] repository ${task.repo} @ ${task.commit}`,
+      `[runner] test command: ${task.testCommand}`,
+      ...results.map((r, i) => `[runner] simulated run ${i + 1} of ${results.length}: ${r === 'failed' ? 'tests failed (exit 1)' : 'tests passed (exit 0)'}`),
     ].join('\n');
     const r = this.venue.apply({ type: 'baseline', taskId: task.id, results, log, runId: `sim-base-${task.id}-${this.runs}` });
     if (!r.ok) this.opts.log?.(`simulated runner: baseline ${task.id} rejected: ${r.code} ${r.error}`);
@@ -115,10 +116,10 @@ export class SimulatedRunner {
     const version = task.candidateVersions[task.chosenAgent] ?? executor?.version ?? '';
     const log = [
       '[runner] Simulated run in sandbox mode: no agent or test is executed',
-      `[runner] clone ${task.repo} @ ${task.commit}`,
-      `[agent] ${executor?.name ?? task.chosenAgent} ${version}`.trimEnd(),
-      `[runner] $ ${task.testCommand}`,
-      outcome === 'passed' ? '[runner] tests passed (exit 0)' : '[runner] tests failed (exit 1)',
+      `[runner] repository ${task.repo} @ ${task.commit}`,
+      `[runner] agent: ${`${executor?.name ?? task.chosenAgent} ${version}`.trimEnd()}`,
+      `[runner] test command: ${task.testCommand}`,
+      outcome === 'passed' ? '[runner] simulated result: tests passed (exit 0)' : '[runner] simulated result: tests failed (exit 1)',
     ].join('\n');
     const r = this.venue.apply({ type: 'settle', taskId: task.id, outcome, log, runId });
     if (!r.ok) this.opts.log?.(`simulated runner: settle ${task.id} rejected: ${r.code} ${r.error}`);
