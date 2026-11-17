@@ -504,3 +504,9 @@ blocked (with exactly what the owner needs to provide).
   docs/plans/001-ui-ux-pro-max-pass.md.
 - Mobile (Expo) app not touched in this pass; its controls were already 44 pt
   and simulator checks still wait on a Mac.
+- Fresh-eyes design review found seven blockers (templated bot theses,
+  ticket last in keyboard order, a false screen-reader fee, ids in simulated
+  run logs, clustered demo prices, two meanings of "Realized", numbered house
+  traders); all fixed, see plan 001. Verified after the fixes: npm test (184),
+  axe 0 violations and 0 reflow problems, the click path, the behaviour probe,
+  ticket at the 3rd Tab stop, screenshots retaken.

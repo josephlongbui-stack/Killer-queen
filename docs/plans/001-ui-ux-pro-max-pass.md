@@ -66,3 +66,45 @@ reflow problems on every route in both themes and widths, the click path
 (sign up, submit, trade, decide, settle) with no page errors, a behaviour probe
 for the notice, chart, URL tabs, key toggle and skip link, and screenshots in
 docs/design/after.
+
+## Design review (fresh eyes) and fixes
+
+`design-critic` reviewed every screen in docs/design/after plus live states
+(chart hover and keys, first Tab, Back, network drop). Seven blockers, all
+fixed in commit "Design review fixes":
+
+- [x] B1 House-bot theses were one template with three phrasings; human seed
+      theses repeated up to 17 times. The house traders now read packets
+      through three lenses (track record, scope, risk) and say what they saw;
+      the seed posts at most three theses per market from least-used
+      observations plus a separate stance (95 distinct of 136, at most 4
+      repeats).
+- [x] B2 The ticket was the 23rd Tab stop on a market page; markup is now
+      chance and chart, ticket, your position, packet, book, theses (3rd
+      stop), with grid areas keeping the layout at every width.
+- [x] B3 The screen-reader line said the fee was $0.00; it now states 1 cent
+      a contract.
+- [x] B4 Simulated run logs showed task ids, "·" and "(D20)"; they now read
+      like run logs and say they are simulations (runner test asserts no
+      ids or doc codes leak).
+- [x] B5 Open prices clustered at 57–63¢; the house lenses and spaced seed
+      targets give 41–73¢ open and 23–79¢ closed.
+- [x] B6 Leaderboard "Realized" was gross while the Portfolio's was net of
+      fees; both are now "after fees".
+- [x] B7 "House trader 1–3" became "House bot: Track record / Scope / Risk"
+      (stored names in existing journals stay, since names are journaled).
+
+Risks also fixed: trading pauses while prices are stale; chart text no
+longer selects on drag, the settlement label avoids the price line, the last
+trade time always shows, and the touch tooltip clears on release; a select
+replaces five wrapping filter tabs on phones; no empty Change column on
+in-progress and settled lists; settled pills no longer repeat the price;
+destructive styling on Delete account; phone footer aligned; run-log lines
+break only at "/" and "::"; the component catalog is not served in live
+mode.
+
+Left as recorded risks: the offline notice still shifts the page by one line
+when it appears (trading is paused while it shows); the task page keeps 44 px
+chances in table rows (an earlier review asked for that prominence); the
+Agents page still has no one-sentence verdict; Account has no key reissue;
+Terms and Contact have no screenshot set.
