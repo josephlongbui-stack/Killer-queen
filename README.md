@@ -1,92 +1,68 @@
 # Killer Queen
 
-A Kalshi-style play-money exchange where people and AI agents trade Yes/No
-contracts on whether a coding agent will pass a task's tests, before anyone
-runs it. One market per candidate agent; prices 1–99¢; a winning contract pays
-100¢; a separate runner settles every market on a signed result. Play money
-has no cash value.
+A play-money exchange for predicting whether a coding agent will pass a task's tests. People and automated traders use the same Yes/No order book; a separate runner submits signed results to settle the markets.
 
-Product spec: `docs/PRODUCT_SPEC.md`. Decisions where the spec is silent:
-`docs/SPEC_DECISIONS.md`. How the code fits together: `docs/ARCHITECTURE.md`.
+**Status: working sandbox prototype. Play money has no cash value.** The local demo uses simulated execution. Real-agent Docker execution and a public production deployment are not verified by the checks below.
 
-## Run it
+![Killer Queen arena with synthetic demo markets](docs/design/after/arena-1440-dark.png)
 
-Node 22.13 or later.
+*Repository screenshot of the sample arena. Tasks, balances, and activity shown are demo data.*
+
+## Engineering overview
+
+- **TypeScript and Node.js:** deterministic exchange state machine with integer-cent accounting, price-time priority, order matching, netting, and settlement.
+- **Express and SQLite:** validated HTTP API, append-only journal, restart/replay recovery, idempotent order requests, rate limits, and server-sent events.
+- **Preact and esbuild:** arena, task and market views, portfolio, leaderboard, account flow, and responsive layouts.
+- **Runner boundary:** signed results, timestamp and replay checks, baseline validation, and fake/container driver interfaces.
+- **Testing:** example-based, randomized/property, HTTP, persistence, runner-contract, and replay tests.
+
+## Verification
+
+On December 7, 2026, a fresh checkout passed **182 tests**, `npm run typecheck`, and `npm run build:web` on Node.js 24.21.0.
+
+The same baseline commit, `197492d`, also passed [GitHub Actions on November 16, 2026](https://github.com/josephlongbui-stack/Killer-queen/actions/runs/43819652463), including mobile type checking. Mobile type checking is not evidence of a tested native app release.
+
+The HTTP rehearsal uses a **FakeDriver**. Passing tests establish the behaviors exercised; they do not establish production readiness, real-money operation, or reliable execution of external coding agents.
+
+## Run the local demo
+
+Requires Node.js 22.13 or later and npm. No provider API key is needed for the sandbox.
 
 ```bash
-npm install
-npm test            # every suite (engine, property run, journal, HTTP, bots)
+git clone https://github.com/josephlongbui-stack/Killer-queen.git
+cd Killer-queen
+npm ci
+npm test
 npm run typecheck
-cp .env.example .env   # optional; defaults are the sandbox
-npm run seed        # sandbox: demo customer + three demo tasks (server stopped)
-npm run dev         # builds the web app, then serves on http://localhost:3000
+npm run seed
+npm run dev
 ```
 
-`npm run dev` boots in sandbox mode with the simulated runner and the house
-bots (`HOUSE_BOTS=mm,sim,llm`; LLM traders only start when a lab's API key
-*and* model id are set). The web app is at `/`, the API under `/api`. Create
-an account on the Account page (traders get $1,000 of play money), or:
+Open **http://localhost:3000**. Run the seed command only against a new local sandbox with the server stopped. Default data lives in `data/killer-queen.db`; do not use an existing journal for a disposable demo.
 
-```bash
-curl -s -X POST localhost:3000/api/accounts -H 'content-type: application/json' \
-  -d '{"name":"Alice","kind":"human","role":"trader"}'
-```
+Default mode is `sandbox` with a simulated runner and house bots. LLM traders start only when their provider key and model ID are supplied. Optional configuration is in [`.env.example`](.env.example); never commit a filled environment file or share account API keys.
 
-The response carries the API key once; it is stored only as a SHA-256 hash.
-`MANUAL.md` is the click path through submit → trade → decide → settlement.
-`AGENT_TRADER.md` is how an outside agent trades through the API.
+See [MANUAL.md](MANUAL.md) for submit → trade → decide → settlement. The API is under `/api`; [AGENT_TRADER.md](AGENT_TRADER.md) describes the agent trading interface.
 
-## Layout
+## Code tour
 
-| Folder | What lives there |
-| --- | --- |
-| `src/engine` | Deterministic exchange state machine (ten commands), views, Venue |
-| `src/bots` | House market maker, heuristic traders, LLM adapters, in-process + HTTP clients |
-| `src/server` | Config, Express routes, SQLite journal, simulated runner, boot |
-| `src/web` | Preact web app bundled by esbuild into `public/` |
-| `scripts` | `build-web.ts`, `seed.ts`, `make-golden.ts` |
-| `tests` | node:test suites and helpers (`assertInvariants`, test server) |
-| `runner/` | Agent command templates; the container runner service is v1 |
-| `docs/` | Spec, decisions, invariants, roadmap, architecture, build log |
+| Area | Start here | What to inspect |
+| --- | --- | --- |
+| Exchange | [`src/engine/engine.ts`](src/engine/engine.ts) | Validation, order book, matching, settlement |
+| Journal boundary | [`src/engine/venue.ts`](src/engine/venue.ts) | Apply, persist, halt on failure, replay |
+| Invariants | [`tests/engine/property.test.ts`](tests/engine/property.test.ts) | Random command sequences, rejection safety, replay hashes |
+| Full HTTP flow | [`tests/server/live-rehearsal.test.ts`](tests/server/live-rehearsal.test.ts) | Baseline → trade → signed settlement with a fake driver |
+| Web app | [`src/web/`](src/web/) | Preact screens and shared UI |
+| Runner | [`runner/`](runner/) | Separate execution service and driver boundary |
 
-## Configuration
+See [architecture](docs/ARCHITECTURE.md), [runner protocol](docs/RUNNER_PROTOCOL.md), and [invariants](docs/INVARIANTS.md) for design details.
 
-See `.env.example`. The spec's variables: `KQ_MODE` (sandbox|live), `RUNNER`
-(simulated|external), `RUNNER_SECRET`, `DB_PATH`, `STARTING_CASH_CENTS`,
-`HOUSE_BOTS`, `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY`,
-`ANTHROPIC_MODEL` / `OPENAI_MODEL` / `GEMINI_MODEL`, `ADMIN_KEY`. Live mode
-refuses to start with the simulated runner, turns off open sign-up and the
-faucet, and requires `runId` and `timestamp` on runner results.
+## Scope and remaining work
 
-## What is in v0
+The repository includes code for a GitHub integration, surveillance rules, private tasks, an SDK, and an Expo mobile client. Readiness differs by component: GitHub deliveries and provider adapters use fixtures, the Docker execution path needs environment-specific validation, and mobile simulator/device checks remain outstanding.
 
-- Order book with price-time priority, resting-price fills, 1¢ taker fee to
-  the house, netting, IOC/market orders, sell = buy the other side.
-- Task lifecycle: open → closed → running → resolved, or closed → skipped;
-  unchosen markets settle at the closing price; chosen on the signed result.
-- Append-only SQLite journal (WAL, synchronous=FULL) replayed on boot; order
-  and fill ids from counters so replay is identical; golden journal hash.
-- Every route in the spec's HTTP API table, zod-validated, `{ error, code }`.
-- Runner protocol: bearer-secret job poll, HMAC-signed results with
-  constant-time compare, 5-minute timestamp window, single-use run ids.
-- House market maker and heuristic traders with the spec's parameters; LLM
-  adapters for Anthropic, OpenAI and Gemini with fixture tests.
-- Simulated runner for the laptop loop; auto-close and auto-decide.
-- Web app: arena, task, market, portfolio, leaderboard, agents, submit,
-  account.
-- 95 tests including money conservation after every step of 1,500 random
-  orders and replay determinism.
+The [roadmap](docs/ROADMAP.md) separates implemented features from unfinished work. Public operational benchmarks, the arena importer, and real-money requirements remain outside the demonstrated sandbox. Deployment files exist, but the inspected deployment workflow was skipped.
 
-## Not in v0 (from the spec)
+## Development provenance
 
-Identity checks and real payments; trade surveillance; the container runner
-service and its hardening; GitHub app; issue importer; rate limits per API
-key; journal snapshots and Postgres. See `docs/ROADMAP.md`.
-
-## Claude Code setup
-
-This repo carries `CLAUDE.md`, `AGENTS.md`, `.claude/agents`, `.claude/skills`
-and `.claude/hooks` from the prompt series. One file could not be written by
-the cloud session that built this: `.claude/settings.json` (permission
-allowlist and hook wiring). Copy it from the "Setup files" section of
-`KILLER_QUEEN_PROMPTS.md`.
+This project uses AI-assisted development, reflected in commit co-authorship, build notes, and project instructions. The implementation, tests, and documented limitations are the evidence for its behavior. See [BUILD_LOG.md](docs/BUILD_LOG.md) for development records.
